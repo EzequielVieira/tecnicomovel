@@ -1,0 +1,35 @@
+# Ambiente de TESTE do plugin Técnico Móvel (só acessível desta máquina).
+# Sobe um GLPI 11 vazio em http://localhost:8095 com este plugin e, opcionalmente,
+# o templateforms (aponte TEMPLATEFORMS_DIR para a pasta dele).
+name: glpi-tecnicomovel
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+      MARIADB_DATABASE: glpi
+      MARIADB_USER: glpi
+      MARIADB_PASSWORD: glpi-dev-only
+    volumes: [db:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 30
+  glpi:
+    image: glpi/glpi:11.0
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      GLPI_DB_HOST: db
+      GLPI_DB_PORT: "3306"
+      GLPI_DB_NAME: glpi
+      GLPI_DB_USER: glpi
+      GLPI_DB_PASSWORD: glpi-dev-only
+    ports: ["127.0.0.1:${GLPI_PORT:-8095}:80"]
+    volumes:
+      - glpi:/var/glpi
+      - ..:/var/www/glpi/plugins/tecnicomovel
+      - ${TEMPLATEFORMS_DIR:-../../templateforms}:/var/www/glpi/plugins/templateforms:ro
+volumes:
+  db:
+  glpi:

@@ -1,0 +1,19 @@
+{% import '@tecnicomovel/icon.html.twig' as icon %}
+{% for card in cards %}
+    <li><a class="card status-{{ card.status_key }}" href="{{ card.url }}">
+        <span class="card-row"><span class="chips"><span class="status">{{ card.status }}</span><span>#{{ card.id }}</span></span>
+            {% if card.priority >= 4 %}<span class="badge {{ card.priority >= 5 ? 'danger' : 'high' }}" title="Prioridade">{{ icon.of('up') }}{{ card.priority_name }}</span>{% endif %}</span>
+        <strong class="card-title">{{ card.name ?: 'Sem título' }}</strong>
+        {% if card.late or card.form_pending %}
+            <span class="chips">
+                {% if card.late %}<span class="badge danger">{{ icon.of('clock') }}Prazo vencido</span>{% endif %}
+                {% if card.form_pending %}<span class="badge form">{{ icon.of('form') }}Formulário: {{ card.form_pending == 1 ? 'falta 1' : 'faltam ' ~ card.form_pending }}</span>{% endif %}
+            </span>
+        {% endif %}
+        <span class="card-row"><span class="card-who">
+                {% if card.requester %}<span><i class="avatar small" aria-hidden="true">{{ card.initials }}</i><b>{{ card.requester }}</b></span>{% endif %}
+                {% if card.location %}<span>{{ icon.of('pin') }}<b>{{ card.location|replace({' > ': ' › '}) }}</b></span>{% endif %}
+            </span><time title="Aberto em {{ card.date }}">{{ icon.of('clock') }}{{ card.ago|replace({'há ': ''}) }}</time></span>
+    </a></li>
+{% endfor %}
+{% if next_url|default('') %}<li class="more"><button type="button" class="button" data-more="{{ next_url }}">Carregar mais</button></li>{% endif %}

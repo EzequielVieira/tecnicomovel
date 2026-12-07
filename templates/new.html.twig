@@ -1,0 +1,41 @@
+{% extends '@tecnicomovel/layout.html.twig' %}
+{% import '@tecnicomovel/icon.html.twig' as icon %}
+{% set section = 'new' %}
+{% set focused = true %}
+{% block title %}Novo chamado{% endblock %}
+{% block topbar %}<a class="icon-button" href="{{ urls.home }}" data-back aria-label="Fechar">{{ icon.of('close') }}</a><h1>Novo chamado</h1>{% endblock %}
+
+{% block main %}
+<form class="new-ticket" data-send data-new action="{{ urls.new }}" data-rules="{{ rules|json_encode }}">
+    <div class="notice" data-unsupported hidden><p></p><a href="{{ desktop_url }}">Abrir pela tela completa</a></div>
+
+    {# O modelo e a entidade mudam os outros campos, por isso vêm antes. #}
+    <div class="pair">
+        <label class="field"{{ templates ? '' : ' hidden' }} data-templates><span>Modelo</span><select name="template"><option value="0">Nenhum</option>{% for id, name in templates %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>
+        {% if many_entities %}
+            <div class="field"><span>Entidade</span><button type="button" class="picker" data-picker="entidade" data-name="entities_id" data-value="{{ entity.id }}" data-required data-title="Entidade">{{ entity.text }}</button></div>
+        {% endif %}
+    </div>
+    {% if not many_entities %}<input type="hidden" name="entities_id" value="{{ entity.id }}">{% endif %}
+
+    <label class="field" data-field="name"><span>Título</span><input type="text" name="name" maxlength="255" placeholder="Ex.: Impressora não liga" data-draft></label>
+    <label class="field" data-field="content"><span>Descrição</span><textarea name="content" rows="4" placeholder="O que está acontecendo?" data-draft></textarea></label>
+    <div class="field" data-field="locations_id"><span>Localização</span><button type="button" class="picker" data-picker="local" data-name="locations_id" data-title="Localização"></button></div>
+    <div class="pair">
+        <div class="field" data-field="_users_id_requester"><span>Requerente</span><button type="button" class="picker" data-picker="requerente" data-name="_users_id_requester" data-title="Requerente"></button></div>
+        <div class="field" data-field="itilcategories_id"><span>Categoria</span><button type="button" class="picker" data-picker="categoria" data-name="itilcategories_id" data-title="Categoria"></button></div>
+    </div>
+    <fieldset class="field" data-field="urgency"><legend>Urgência</legend><div class="track{{ urgencies|length > 4 ? ' many' }}">
+        {% for id, name in urgencies %}<label><input type="radio" name="urgency" value="{{ id }}"{{ id == rules.values.urgency ? ' checked' }}><span>{{ name }}</span></label>{% endfor %}
+    </div></fieldset>
+    <fieldset class="field" data-field="type"><legend>Tipo</legend><div class="track">
+        {% for id, name in types %}<label><input type="radio" name="type" value="{{ id }}"{{ id == rules.values.type ? ' checked' }}><span>{{ name }}</span></label>{% endfor %}
+    </div></fieldset>
+    <div class="field" data-field="items_id"><span>Equipamento</span>
+        <button type="button" class="picker" data-picker="equipamento" data-name="equipment[]" data-value="{{ equipment ? equipment.itemtype ~ ':' ~ equipment.id : '' }}" data-title="Equipamento">{{ equipment ? equipment.name : '' }}</button></div>
+    <div class="field" data-field="_documents_id"><span>Fotos e arquivos</span>{% include '@tecnicomovel/files.html.twig' %}</div>
+    {% if can_assign_me %}<label class="check" data-field="_users_id_assign"><input type="checkbox" name="assign_me" value="1"{{ assign_me ? ' checked' }}><span>Atribuir a mim</span></label>{% endif %}
+
+    <div class="submit-bar"><p class="form-error" role="alert" hidden></p><button class="button primary wide">Abrir chamado</button></div>
+</form>
+{% endblock %}

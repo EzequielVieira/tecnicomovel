@@ -1,0 +1,64 @@
+{% extends '@tecnicomovel/layout.html.twig' %}
+{% import '@tecnicomovel/icon.html.twig' as icon %}
+{% set section = 'home' %}
+
+{% set filtered = (filters.situacao != 'abertos' and filters.fila != 'novos') or filters.prioridade %}
+
+{% block topbar %}
+    <div class="brand">{{ include('@tecnicomovel/logo.html.twig') }}<i></i><h1>Chamados</h1>
+        <button type="button" class="icon-button outlined" data-open="conta" aria-label="Minha conta">{{ icon.of('user') }}</button></div>
+    <form class="search" method="get" action="{{ urls.home }}" role="search">
+        <label class="search-field">{{ icon.of('search') }}<input type="search" name="busca" value="{{ filters.busca }}" placeholder="Nº, título ou requerente" aria-label="Buscar em todos os chamados" enterkeyhint="search"></label>
+        <button type="button" class="icon-button outlined square{{ filtered ? ' active' }}" data-open="filtros" aria-label="Filtrar e ordenar{{ filtered ? ' (filtro ativo)' }}">{{ icon.of('filter') }}</button>
+    </form>
+    {% if not filters.busca %}
+        <div class="track queues" role="group" aria-label="Fila">
+            {% for key, label in queues %}
+                <a href="{{ urls.home }}?{{ filters|merge({'fila': key})|url_encode }}"{% if key == filters.fila %} aria-current="true"{% endif %}>{{ label }}<span class="count">{{ counts[key] > 99 ? '99+' : counts[key] }}</span></a>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block main %}
+<div class="list-head">
+    <h2 class="label">{{ filters.busca ? 'Resultados' : section_names[filters.fila] }} · {{ total }}</h2>
+    <button type="button" class="sort" data-open="filtros">{{ sorts[filters.ordem] }}{{ icon.of('down') }}</button>
+</div>
+{% if filters.busca %}
+    <p class="result-line">Busca por “{{ filters.busca }}” em todos os chamados. <a href="{{ urls.home }}">Limpar busca</a></p>
+{% elseif filtered %}
+    <p class="result-line">{{ filters.fila != 'novos' ? situations[filters.situacao] : 'Novos' }}{% if filters.prioridade %}, prioridade {{ priorities[filters.prioridade]|lower }}{% endif %}. <a href="{{ urls.home }}?fila={{ filters.fila }}">Limpar filtro</a></p>
+{% endif %}
+
+{% if cards %}
+    <ul class="cards">{% include '@tecnicomovel/cards.html.twig' %}</ul>
+{% else %}
+    <div class="empty">
+        {{ icon.of(filters.busca or filtered ? 'search' : 'check') }}
+        {% if filters.busca %}<strong>Nenhum chamado encontrado</strong><p>Confira o número ou tente outra palavra.</p>
+        {% elseif filtered %}<strong>Nenhum chamado com este filtro</strong>
+        {% elseif filters.fila == 'grupo' and not has_groups %}<strong>Você não está em nenhum grupo</strong><p>Os grupos são definidos no seu usuário do GLPI.</p>
+        {% elseif filters.fila == 'novos' %}<strong>Nenhum chamado novo</strong><p>Quando um chamado chegar sem técnico atribuído, ele aparece aqui.</p>
+        {% elseif filters.fila == 'meus' %}<strong>Nenhum chamado em aberto com você</strong>{% if counts.novos %}<a class="button" href="{{ urls.home }}?fila=novos">Ver {{ counts.novos == 1 ? '1 novo' : counts.novos ~ ' novos' }}</a>{% endif %}
+        {% else %}<strong>Nenhum chamado em aberto</strong>{% endif %}
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block sheets %}
+<dialog class="sheet" id="filtros" aria-labelledby="filtros-titulo">
+    <form method="get" action="{{ urls.home }}">
+        <div class="sheet-head"><h2 id="filtros-titulo">Filtrar e ordenar</h2><button type="button" class="icon-button" data-close aria-label="Fechar">{{ icon.of('close') }}</button></div>
+        <div class="sheet-body">
+            <input type="hidden" name="fila" value="{{ filters.fila }}">
+            {% if filters.fila != 'novos' %}
+                <label class="field"><span>Situação</span><select name="situacao">{% for key, label in situations %}<option value="{{ key }}"{{ key == filters.situacao ? ' selected' }}>{{ label }}</option>{% endfor %}</select></label>
+            {% endif %}
+            <label class="field"><span>Prioridade</span><select name="prioridade"><option value="0">Todas</option>{% for key, label in priorities %}<option value="{{ key }}"{{ key == filters.prioridade ? ' selected' }}>{{ label }}</option>{% endfor %}</select></label>
+            <label class="field"><span>Ordem</span><select name="ordem">{% for key, label in sorts %}<option value="{{ key }}"{{ key == filters.ordem ? ' selected' }}>{{ label }}</option>{% endfor %}</select></label>
+        </div>
+        <div class="sheet-foot"><button class="button primary">Aplicar</button></div>
+    </form>
+</dialog>
+{% endblock %}

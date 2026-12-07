@@ -1,0 +1,188 @@
+{% extends '@tecnicomovel/layout.html.twig' %}
+{% import '@tecnicomovel/icon.html.twig' as icon %}
+{% set ticket_url = urls.base ~ '/chamado/' ~ ticket.id %}
+{% set focused = true %}
+{% set pending = form ? form.pending|length : 0 %}
+{% set blocked = form and form.blocks and pending > 0 %}
+
+{% block title %}Chamado {{ ticket.id }}{% endblock %}
+{% block topbar %}
+    <a class="icon-button" href="{{ urls.home }}" data-back aria-label="Voltar para a lista">{{ icon.of('back') }}</a>
+    <span class="screen-name">Chamado #{{ ticket.id }}</span>
+    <button type="button" class="icon-button dots" data-open="mais" aria-label="Mais ações">{{ icon.of('more') }}</button>
+{% endblock %}
+
+{% block main %}
+<div class="detail">
+    <section class="summary status-{{ ticket.status_key }}">
+        <div class="chips"><span class="status" title="{{ ticket.status }}">{{ ticket.status_short }}</span>
+            <span class="badge{{ ticket.priority >= 5 ? ' danger' : (ticket.priority == 4 ? ' high') }}">{% if ticket.priority >= 4 %}{{ icon.of('up') }}{% endif %}Prioridade {{ ticket.priority_name|lower }}</span>
+            {% if ticket.late %}<span class="badge danger">{{ icon.of('clock') }}Prazo vencido</span>{% endif %}</div>
+        <h1>{{ ticket.name ?: 'Sem título' }}</h1>
+        <p class="muted">Aberto {{ ticket.ago }} · {{ ticket.type }}{% if ticket.due %} · Prazo {{ ticket.due }}{% endif %}</p>
+        {% if can.assume %}
+            <form data-send action="{{ ticket_url }}/assumir"><p class="form-error" role="alert" hidden></p><button class="button{{ ticket.assigned ? '' : ' primary' }} wide">Assumir este chamado</button></form>
+        {% endif %}
+    </section>
+
+    <aside class="panel people">
+        {% for person in ticket.requesters %}
+            <div class="row"><i class="avatar" aria-hidden="true">{{ person.initials }}</i><div><strong>{{ person.name }}</strong><span class="muted">Requerente</span></div>
+                {% if person.phone %}<a class="call" href="tel:{{ person.phone|replace({' ': '', '(': '', ')': '', '-': ''}) }}" aria-label="Ligar para {{ person.name }}: {{ person.phone }}">{{ icon.of('phone') }}</a>{% endif %}</div>
+        {% endfor %}
+        {% if ticket.location %}<div class="row"><i class="avatar symbol">{{ icon.of('pin') }}</i><div><strong>{{ ticket.location|replace({' > ': ' › '}) }}</strong><span class="muted">Localização</span></div></div>{% endif %}
+        {% for item in ticket.equipment %}
+            {% if item.url %}<a class="row" href="{{ item.url }}">{% else %}<div class="row">{% endif %}
+                <i class="avatar symbol">{{ icon.of('device') }}</i><span class="text"><strong>{{ item.name }}</strong><span class="muted">{{ item.detail }}</span></span>
+            {% if item.url %}{{ icon.of('chevron') }}</a>{% else %}</div>{% endif %}
+        {% endfor %}
+        <div class="row"><i class="avatar symbol">{{ icon.of('user') }}</i><div><strong>{{ ticket.assigned ? ticket.assigned|map(p => p.name)|join(', ') : 'Ninguém' }}</strong><span class="muted">Atribuído a</span></div></div>
+        <details><summary>Mais detalhes{{ icon.of('down') }}</summary><dl class="facts">
+            {% for label, value in {'Categoria': ticket.category, 'Entidade': ticket.entity, 'Aberto em': ticket.opened, 'Prazo': ticket.due, 'Solucionado em': ticket.solved} %}{% if value %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endif %}{% endfor %}
+        </dl></details>
+    </aside>
+
+    {% if form %}
+        <section class="panel form-panel">
+            <h2>{{ icon.of('form') }}Formulário</h2>
+            <progress max="{{ form.total }}" value="{{ form.answered }}" aria-label="Perguntas respondidas"></progress>
+            <p>{{ form.answered }} de {{ form.total }} respondidas.
+                {% if pending %}{{ pending == 1 ? 'Falta 1 obrigatória' : 'Faltam ' ~ pending ~ ' obrigatórias' }}{{ form.blocks ? ' para poder solucionar' }}.{% endif %}</p>
+            <button type="button" class="button wide" data-open="formulario">{{ form.can_answer ? (form.answered == form.total ? 'Rever respostas' : (form.answered ? 'Continuar respondendo' : 'Responder')) : 'Ver respostas' }}</button>
+        </section>
+    {% endif %}
+
+    <section class="block"><h2 class="label">Descrição</h2><div class="rich">{{ ticket.content|raw }}</div></section>
+
+    <section class="timeline" aria-labelledby="historico">
+        <h2 class="label" id="historico">Histórico</h2>
+        {% for entry in timeline %}
+            <article class="entry {{ entry.kind }}">
+                <header><strong>{{ entry.title ?? {'followup': 'Acompanhamento', 'task': 'Tarefa', 'solution': 'Solução', 'document': 'Anexo', 'validation': 'Aprovação'}[entry.kind] }}</strong>
+                    {% if entry.private %}<span class="badge">{{ icon.of('lock') }}Privado</span>{% endif %}</header>
+                <span class="muted when">{% if entry.author is defined %}{{ entry.author }} · {% endif %}<time title="{{ entry.date }}">{{ entry.ago }}</time></span>
+                {% if entry.content %}<div class="rich">{{ entry.content|raw }}</div>{% endif %}
+                {% if entry.kind == 'task' %}
+                    {% if entry.duration or entry.technician %}<p class="muted">{{ [entry.technician, entry.duration]|filter(v => v)|join(' · ') }}</p>{% endif %}
+                    {% if entry.can_change_state %}
+                        <form data-send action="{{ ticket_url }}/tarefa/{{ entry.id }}/estado"><p class="form-error" role="alert" hidden></p>
+                            <label class="check"><input type="checkbox" name="done" value="1" data-autosend{{ entry.done ? ' checked' }}><span>Concluída</span></label></form>
+                    {% elseif entry.has_state %}<p class="badge">{{ entry.done ? 'Concluída' : 'A fazer' }}</p>{% endif %}
+                {% endif %}
+                {% if entry.documents %}<ul class="documents">{% for doc in entry.documents %}
+                    <li><a href="{{ doc.url }}" target="_blank" rel="noopener"{% if doc.is_image %} class="photo"{% endif %}>{% if doc.is_image %}<img src="{{ doc.url }}" alt="{{ doc.name }}" loading="lazy">{% else %}{{ icon.of('clip') }}{{ doc.name }}{% endif %}</a></li>
+                {% endfor %}</ul>{% endif %}
+            </article>
+        {% endfor %}
+    </section>
+</div>
+
+{% if can.followup or can.task or can.attach or can.solve %}
+<div class="actions" role="group" aria-label="Ações do chamado">
+    {% if can.followup %}<button type="button" class="button" data-open="acompanhamento">{{ icon.of('message') }}Acompanhar</button>{% endif %}
+    {% if can.task %}<button type="button" class="button{{ can.followup and can.solve ? ' extra' }}" data-open="tarefa">{{ icon.of('task') }}Tarefa</button>{% endif %}
+    {% if can.attach %}<button type="button" class="button{{ can.followup or can.task or can.solve ? ' extra' }}" data-open="anexo">{{ icon.of('camera') }}Foto</button>{% endif %}
+    {% if can.solve %}<button type="button" class="button primary" data-open="solucao">{{ icon.of('check') }}Solucionar</button>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% macro head(id, title) %}
+    {% import '@tecnicomovel/icon.html.twig' as icon %}
+    <div class="sheet-head"><h2 id="{{ id }}-titulo">{{ title }}</h2><button type="button" class="icon-button" data-close aria-label="Fechar">{{ icon.of('close') }}</button></div>
+{% endmacro %}
+
+{% block sheets %}
+{% import _self as ui %}
+<dialog class="sheet" id="mais" aria-labelledby="mais-titulo">
+    {{ ui.head('mais', 'Mais ações') }}
+    <div class="sheet-body">
+        {% if can.task %}<button type="button" class="menu-item" data-open="tarefa">{{ icon.of('task') }}Registrar tarefa</button>{% endif %}
+        {% if can.attach %}<button type="button" class="menu-item" data-open="anexo">{{ icon.of('camera') }}Anexar foto ou arquivo</button>{% endif %}
+        {% if can.link %}
+            <form data-send action="{{ ticket_url }}/equipamento"><p class="form-error" role="alert" hidden></p>
+                <button type="button" class="menu-item" data-picker="equipamento" data-name="equipment" data-submit data-title="Vincular equipamento">{{ icon.of('link') }}Vincular equipamento</button></form>
+        {% endif %}
+        <a class="menu-item" href="{{ ticket_url }}/relatorio" data-share="chamado-{{ ticket.id }}.pdf">{{ icon.of('report') }}Relatório em PDF</a>
+        <a class="menu-item" href="{{ desktop_url }}">{{ icon.of('desktop') }}Abrir na tela completa</a>
+    </div>
+</dialog>
+{% if can.followup %}
+<dialog class="sheet" id="acompanhamento" aria-labelledby="acompanhamento-titulo"><form data-send action="{{ ticket_url }}/acompanhamento">
+    {{ ui.head('acompanhamento', 'Novo acompanhamento') }}
+    <div class="sheet-body">
+        <label class="field"><span>O que aconteceu</span><textarea name="content" rows="5" data-draft required></textarea></label>
+        {% include '@tecnicomovel/files.html.twig' %}
+        {% if can.private_followup %}<label class="check"><input type="checkbox" name="private" value="1"{{ default_private.followup ? ' checked' }}><span>Privado: o requerente não vê</span></label>{% endif %}
+    </div>
+    <div class="sheet-foot"><p class="form-error" role="alert" hidden></p><button class="button primary">Adicionar acompanhamento</button></div>
+</form></dialog>
+{% endif %}
+{% if can.task %}
+<dialog class="sheet" id="tarefa" aria-labelledby="tarefa-titulo"><form data-send action="{{ ticket_url }}/tarefa">
+    {{ ui.head('tarefa', 'Nova tarefa') }}
+    <div class="sheet-body">
+        <label class="field"><span>O que foi ou será feito</span><textarea name="content" rows="4" data-draft required></textarea></label>
+        <fieldset class="field"><legend>Tempo gasto</legend><div class="pair">
+            <label><select name="hours" aria-label="Horas">{% for h in 0..12 %}<option value="{{ h }}">{{ h }} h</option>{% endfor %}</select></label>
+            <label><select name="minutes" aria-label="Minutos">{% for m in range(0, 55, 5) %}<option value="{{ m }}">{{ m }} min</option>{% endfor %}</select></label>
+        </div></fieldset>
+        <label class="check"><input type="checkbox" name="done" value="1" checked><span>Já concluída</span></label>
+        {% include '@tecnicomovel/files.html.twig' %}
+        {% if can.private_task %}<label class="check"><input type="checkbox" name="private" value="1"{{ default_private.task ? ' checked' }}><span>Privada: o requerente não vê</span></label>{% endif %}
+    </div>
+    <div class="sheet-foot"><p class="form-error" role="alert" hidden></p><button class="button primary">Adicionar tarefa</button></div>
+</form></dialog>
+{% endif %}
+{% if can.attach %}
+<dialog class="sheet" id="anexo" aria-labelledby="anexo-titulo"><form data-send action="{{ ticket_url }}/anexo">
+    {{ ui.head('anexo', 'Anexar ao chamado') }}
+    <div class="sheet-body">{% include '@tecnicomovel/files.html.twig' %}<p class="muted">O requerente vê estes anexos.</p></div>
+    <div class="sheet-foot"><p class="form-error" role="alert" hidden></p><button class="button primary">Anexar</button></div>
+</form></dialog>
+{% endif %}
+{% if can.solve %}
+<dialog class="sheet" id="solucao" aria-labelledby="solucao-titulo">
+    {% if blocked %}
+        {{ ui.head('solucao', 'Ainda não dá para solucionar') }}
+        <div class="sheet-body"><p>{{ pending == 1 ? 'Falta responder esta pergunta obrigatória:' : 'Faltam ' ~ pending ~ ' respostas obrigatórias do formulário:' }}</p><ul>{% for name in form.pending %}<li>{{ name }}</li>{% endfor %}</ul></div>
+        <div class="sheet-foot">{% if form.can_answer %}<button type="button" class="button primary" data-open="formulario">Responder formulário</button>{% endif %}</div>
+    {% else %}
+        <form data-send action="{{ ticket_url }}/solucao">
+        {{ ui.head('solucao', 'Solucionar chamado') }}
+        <div class="sheet-body">
+            <label class="field"><span>Como foi resolvido</span><textarea name="content" rows="5" data-draft required></textarea></label>
+            {% if solution_types %}<label class="field"><span>Tipo de solução</span><select name="solutiontypes_id"><option value="0">Não informar</option>{% for id, name in solution_types %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>{% endif %}
+            {% include '@tecnicomovel/files.html.twig' %}
+        </div>
+        <div class="sheet-foot"><p class="form-error" role="alert" hidden></p><button class="button primary">Solucionar chamado</button></div>
+        </form>
+    {% endif %}
+</dialog>
+{% endif %}
+{% if form %}
+<dialog class="sheet tall" id="formulario" aria-labelledby="formulario-titulo"><form data-send action="{{ ticket_url }}/formulario">
+    {{ ui.head('formulario', 'Formulário') }}
+    <div class="sheet-body"><fieldset class="plain"{{ form.can_answer ? '' : ' disabled' }}>
+        {% for a in form.answers %}
+            {% set name = 'answers[' ~ a.id ~ ']' %}
+            <div class="question{{ a.mandatory and a.value is null ? ' missing' }}">
+            {% if a.type == 'checkbox' %}
+                <input type="hidden" name="{{ name }}" value="0">
+                <label class="check"><input type="checkbox" name="{{ name }}" value="1"{{ a.value ? ' checked' }}><span>{{ a.name }}{% if a.mandatory %} <em>obrigatória</em>{% endif %}</span></label>
+            {% else %}
+                <label class="field"><span>{{ a.name }}{% if a.mandatory %} <em>obrigatória</em>{% endif %}</span>
+                {% if a.type == 'textarea' %}<textarea name="{{ name }}" rows="3">{{ a.value }}</textarea>
+                {% elseif a.type == 'select' %}<select name="{{ name }}"><option value="">Escolha</option>{% for option in a.options %}<option value="{{ option }}"{{ a.value is same as(option) ? ' selected' }}>{{ option }}</option>{% endfor %}</select>
+                {% elseif a.type == 'number' %}<input type="text" inputmode="decimal" name="{{ name }}" value="{{ a.value|default('')|replace({'.': ','}) }}">
+                {% else %}<input type="{{ a.type == 'date' ? 'date' : 'text' }}" name="{{ name }}" value="{{ a.value }}">{% endif %}
+                </label>
+            {% endif %}
+            {% if a.description %}<p class="muted">{{ a.description|nl2br }}</p>{% endif %}
+            </div>
+        {% endfor %}
+    </fieldset></div>
+    {% if form.can_answer %}<div class="sheet-foot"><p class="form-error" role="alert" hidden></p><button class="button primary">Salvar respostas</button></div>{% endif %}
+</form></dialog>
+{% endif %}
+{% endblock %}

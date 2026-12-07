@@ -1,0 +1,13 @@
+{% extends '@tecnicomovel/layout.html.twig' %}
+{% import '@tecnicomovel/icon.html.twig' as icon %}
+{% block title %}{{ equipment.name }}{% endblock %}
+{% block topbar %}<a class="icon-button" href="{{ urls.home }}" data-back aria-label="Voltar">{{ icon.of('back') }}</a><h1>Equipamento</h1>{% endblock %}
+{% block main %}
+<div class="equipment-page">
+<h1>{{ equipment.name }}</h1>
+<section class="panel"><dl class="facts">{% for label, value in info %}<div><dt>{{ label }}</dt><dd>{{ value|replace({' > ': ' › '}) }}</dd></div>{% endfor %}</dl></section>
+{% if can_create %}<a class="button primary wide" href="{{ urls.new }}?{{ {'tipo': equipment.itemtype, 'id': equipment.id}|url_encode }}">Abrir chamado</a>{% endif %}
+<h2 class="label">Chamados em aberto · {{ cards|length }}</h2>
+{% if cards %}<ul class="cards">{% include '@tecnicomovel/cards.html.twig' %}</ul>{% else %}<p class="muted">Nenhum.</p>{% endif %}
+</div>
+{% endblock %}

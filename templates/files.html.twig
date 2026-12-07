@@ -1,0 +1,9 @@
+{# Escolha de fotos e arquivos; as miniaturas são montadas pelo app.js #}
+{% import '@tecnicomovel/icon.html.twig' as icon %}
+<div class="files" data-files>
+    <div class="file-buttons">
+        <label class="drop">{{ icon.of('camera') }}Adicionar foto<input type="file" accept="image/*" capture="environment"></label>
+        <label class="drop">{{ icon.of('clip') }}Arquivo<input type="file" multiple></label>
+    </div>
+    <ul class="thumbs" data-thumbs></ul>
+</div>

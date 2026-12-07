@@ -1,0 +1,65 @@
+{% import '@tecnicomovel/icon.html.twig' as icon %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0d121b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Chamados">
+    <title>{% block title %}Chamados{% endblock %}</title>
+    <link rel="manifest" href="{{ urls.base }}/manifest.json">
+    <link rel="icon" type="image/png" href="{{ urls.base }}/icon-192.png">
+    <link rel="apple-touch-icon" href="{{ urls.base }}/icon-192.png">
+    <script>
+        /* Antes do CSS, para a tela não piscar na cor errada. */
+        (() => {
+            const system = matchMedia('(prefers-color-scheme: light)');
+            const theme = {
+                get choice() { try { return localStorage.getItem('tecnicomovel-tema') || 'auto'; } catch { return 'auto'; } },
+                set choice(value) { try { localStorage.setItem('tecnicomovel-tema', value); } catch { /* vale só nesta tela */ } this.apply(value); },
+                apply(choice = this.choice) {
+                    const light = choice === 'light' || (choice === 'auto' && system.matches);
+                    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+                    document.querySelector('meta[name=theme-color]').content = light ? '#f2f4f8' : '#0d121b';
+                },
+            };
+            system.addEventListener('change', () => theme.apply());
+            theme.apply();
+            window.tecnicomovelTheme = theme;
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ urls.base }}/app.css?v={{ version }}">
+    <script src="{{ urls.base }}/app.js?v={{ version }}" defer></script>
+</head>
+<body data-base="{{ urls.base }}"{% if focused|default(false) %} class="focused"{% endif %}>
+    <header class="topbar{{ section|default('') == 'home' ? '' : ' slim' }}">
+        {% block topbar %}{% endblock %}
+    </header>
+
+    <main>{% block main %}{% endblock %}</main>
+
+    {% set section = section|default('') %}
+    <nav class="tabs" aria-label="Principal">
+        {{ include('@tecnicomovel/logo.html.twig') }}
+        <a href="{{ urls.home }}"{% if section == 'home' %} aria-current="page"{% endif %}>{{ icon.of('list') }}<span>Chamados</span></a>
+        {% if can_create %}<a href="{{ urls.new }}"{% if section == 'new' %} aria-current="page"{% endif %}>{{ icon.of('plus') }}<span>Abrir chamado</span></a>{% endif %}
+    </nav>
+
+    {% block sheets %}{% endblock %}
+
+    <dialog class="sheet" id="conta" aria-labelledby="conta-titulo">
+        <div class="sheet-head"><h2 id="conta-titulo">{{ me.name }}</h2><button type="button" class="icon-button" data-close aria-label="Fechar">{{ icon.of('close') }}</button></div>
+        <div class="sheet-body">
+            <p class="muted">{{ me.profile }}{% if me.entity %} · {{ me.entity }}{% endif %}. Para trocar de perfil ou de entidade, use a tela completa.</p>
+            <fieldset class="field theme"><legend>Aparência</legend><div class="track">
+                {% for key, label in {'auto': 'Automática', 'light': 'Clara', 'dark': 'Escura'} %}<label><input type="radio" name="theme" value="{{ key }}" data-theme-choice><span>{{ label }}</span></label>{% endfor %}
+            </div></fieldset>
+            <a class="menu-item" href="{{ urls.desktop }}">{{ icon.of('desktop') }}Abrir a tela completa do GLPI</a>
+            <a class="menu-item" href="{{ urls.logout }}">{{ icon.of('logout') }}Sair</a>
+        </div>
+    </dialog>
+
+    <div class="toast" id="aviso" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

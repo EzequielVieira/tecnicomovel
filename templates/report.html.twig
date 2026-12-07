@@ -1,0 +1,31 @@
+<style>
+h1 { font-size: 15pt; } h2 { font-size: 11pt; color: #1d2b4a; } .label { color: #5a6579; } .small { font-size: 8pt; color: #5a6579; }
+td { border-bottom: 0.2mm solid #d5dae3; }
+</style>
+<h1>{{ ticket.name ?: 'Sem título' }}</h1>
+<table cellpadding="4">
+{% for label, value in {
+    'Chamado': ticket.id ~ ' (' ~ ticket.type|lower ~ ')',
+    'Situação': ticket.status,
+    'Entidade': ticket.entity,
+    'Requerente': ticket.requesters|map(p => p.name)|join(', '),
+    'Técnico': ticket.assigned|map(p => p.name)|join(', '),
+    'Local': ticket.location,
+    'Categoria': ticket.category,
+    'Equipamento': ticket.equipment|map(e => e.name ~ ' (' ~ e.detail ~ ')')|join('; '),
+    'Aberto em': ticket.opened,
+    'Solucionado em': ticket.solved,
+    'Tempo registrado': spent,
+} %}{% if value %}<tr nobr="true"><td width="28%" class="label">{{ label }}</td><td width="72%">{{ value }}</td></tr>{% endif %}{% endfor %}
+</table>
+{% if ticket.text %}<h2>Descrição</h2><p>{{ ticket.text|nl2br }}</p>{% endif %}
+{% if form %}
+<h2>Formulário</h2>
+<table cellpadding="4">{% for a in form.answers %}<tr nobr="true"><td width="55%">{{ a.name }}</td><td width="45%"><b>{% if a.type == 'checkbox' %}{{ a.value ? 'Sim' : 'Não' }}{% elseif a.value is null %}Sem resposta{% elseif a.type == 'date' %}{{ a.value|date('d/m/Y') }}{% elseif a.type == 'number' %}{{ a.value|replace({'.': ','}) }}{% else %}{{ a.value|nl2br }}{% endif %}</b></td></tr>{% endfor %}</table>
+{% endif %}
+{% if history %}
+<h2>Atendimento</h2>
+{% for e in history %}<p><span class="small">{{ e.date }}, {{ e.author }}{% if e.kind == 'task' %}. Tarefa{{ e.has_state ? (e.done ? ' concluída' : ' a fazer') }}{{ e.duration ? ', ' ~ e.duration }}{% endif %}</span><br>{{ e.text|nl2br }}</p>{% endfor %}
+{% endif %}
+{% for e in solutions %}<h2>Solução</h2><p><span class="small">{{ e.date }}, {{ e.author }}</span><br>{{ e.text|nl2br }}</p>{% endfor %}
+{% if files %}<h2>Outros anexos</h2><p>{{ files|join(', ') }}</p>{% endif %}
