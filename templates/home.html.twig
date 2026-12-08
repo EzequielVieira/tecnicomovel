@@ -5,8 +5,7 @@
 {% set filtered = (filters.situacao != 'abertos' and filters.fila != 'novos') or filters.prioridade %}
 
 {% block topbar %}
-    <div class="brand">{{ include('@tecnicomovel/logo.html.twig') }}<i></i><h1>Chamados</h1>
-        <button type="button" class="icon-button outlined" data-open="conta" aria-label="Minha conta">{{ icon.of('user') }}</button></div>
+    {{ include('@tecnicomovel/brand.html.twig', {heading: 'Chamados'}) }}
     <form class="search" method="get" action="{{ urls.home }}" role="search">
         <label class="search-field">{{ icon.of('search') }}<input type="search" name="busca" value="{{ filters.busca }}" placeholder="Nº, título ou requerente" aria-label="Buscar em todos os chamados" enterkeyhint="search"></label>
         <button type="button" class="icon-button outlined square{{ filtered ? ' active' }}" data-open="filtros" aria-label="Filtrar e ordenar{{ filtered ? ' (filtro ativo)' }}">{{ icon.of('filter') }}</button>

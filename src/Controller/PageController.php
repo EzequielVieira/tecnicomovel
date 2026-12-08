@@ -8,6 +8,7 @@ use Glpi\Exception\Http\AccessDeniedHttpException;
 use Glpi\Exception\Http\NotFoundHttpException;
 use Glpi\Http\Firewall;
 use Glpi\Security\Attribute\SecurityStrategy;
+use GlpiPlugin\Tecnicomovel\Agenda;
 use GlpiPlugin\Tecnicomovel\Equipment;
 use GlpiPlugin\Tecnicomovel\MobileController;
 use GlpiPlugin\Tecnicomovel\NewTicket;
@@ -22,6 +23,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Ticket;
+use TicketTask;
 
 /**
  * Telas (GET).
@@ -79,6 +81,16 @@ final class PageController extends MobileController
             'priorities' => $priorities,
             'has_groups' => ($_SESSION['glpigroups'] ?? []) !== [],
         ]);
+    }
+
+    #[Route('/agenda', name: 'agenda', methods: ['GET'])]
+    public function agenda(): Response
+    {
+        $this->checkAccess();
+        if (!TicketTask::canView()) {
+            throw new AccessDeniedHttpException();
+        }
+        return $this->page('agenda', ['days' => Agenda::days()]);
     }
 
     #[Route('/chamado/{id}', name: 'ticket', requirements: ['id' => '\d+'], methods: ['GET'])]

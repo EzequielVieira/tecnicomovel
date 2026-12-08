@@ -57,7 +57,7 @@ $add(User::class, [
 $group    = $add(Group::class, ['name' => 'Campo', 'entities_id' => 0, 'is_recursive' => 1, 'is_assign' => 1, 'is_requester' => 1]);
 $add(Group_User::class, ['groups_id' => $group, 'users_id' => $tech]);
 $filial   = $add(Entity::class, ['name' => 'Filial Centro', 'entities_id' => 0]);
-$bloco    = $add(Location::class, ['name' => 'Bloco A', 'entities_id' => 0, 'is_recursive' => 1]);
+$bloco    = $add(Location::class, ['name' => 'Bloco A', 'entities_id' => 0, 'is_recursive' => 1, 'address' => "Avenida Afonso Pena, 1500\nCentro", 'town' => 'Belo Horizonte', 'state' => 'MG']);
 $sala     = $add(Location::class, ['name' => 'Sala 12', 'locations_id' => $bloco, 'entities_id' => 0, 'is_recursive' => 1]);
 $rede     = $add(ITILCategory::class, ['name' => 'Rede', 'entities_id' => 0, 'is_recursive' => 1, 'is_incident' => 1, 'is_request' => 1]);
 $add(SolutionType::class, ['name' => 'Troca de peça', 'entities_id' => 0, 'is_recursive' => 1]);
@@ -101,6 +101,21 @@ if (Plugin::isPluginActive('templateforms')) {
 $add(Ticket::class, ['name' => 'Impressora não puxa papel', 'content' => '<p>Trava na bandeja 2 desde ontem.</p>', 'entities_id' => 0, 'locations_id' => $sala, '_users_id_requester' => $user('post-only'), 'urgency' => 4, 'impact' => 4, '_users_id_assign' => $tech, 'items_id' => ['Computer' => [$computer]]]);
 $add(Ticket::class, ['name' => 'Sem internet na sala de reunião', 'content' => '<p>Cabo e wi-fi não funcionam.</p>', 'entities_id' => 0, '_users_id_requester' => $user('post-only'), '_users_id_assign' => 0, '_groups_id_assign' => $group]);
 $add(Ticket::class, ['name' => 'Pedido de segundo monitor', 'content' => '<p>Para a mesa da recepção.</p>', 'entities_id' => $filial, 'type' => Ticket::DEMAND_TYPE, '_users_id_requester' => $user('post-only'), '_users_id_assign' => 0]);
+
+// Agenda do técnico; a última tarefa é de outra pessoa e não pode aparecer para ele.
+foreach ([
+    [1, 'Trocar o rolete', 'today 08:00', 'today 09:30', $tech, Planning::TODO],
+    [1, 'Conferir o estoque de peças', 'today 07:00', 'today 07:30', $tech, Planning::DONE],
+    [1, 'Voltar para revisar', '+2 days 14:00', '+2 days 15:00', $tech, Planning::TODO],
+    [1, 'Visita do mês que vem', '+30 days 14:00', '+30 days 15:00', $tech, Planning::TODO],
+    [2, 'Testar o ponto de rede', '-1 day 10:00', '-1 day 11:00', $tech, Planning::TODO],
+    [1, 'Tarefa de outra pessoa', 'today 10:00', 'today 11:00', $user('glpi'), Planning::TODO],
+] as [$ticket, $content, $begin, $end, $who, $state]) {
+    $add(TicketTask::class, [
+        'tickets_id' => $ticket, 'content' => "<p>$content</p>", 'users_id_tech' => $who, 'state' => $state,
+        'plan' => ['begin' => date('Y-m-d H:i:s', strtotime($begin)), 'end' => date('Y-m-d H:i:s', strtotime($end))],
+    ]);
+}
 
 // Recorrência vencida: quem cria o chamado é a ação automática, como em produção.
 $recurrent = $add(TicketRecurrent::class, ['name' => 'Preventiva semanal', 'entities_id' => 0, 'is_active' => 1, 'tickettemplates_id' => $preventive, 'begin_date' => date('Y-m-d H:i:s', time() - 8 * DAY_TIMESTAMP), 'periodicity' => WEEK_TIMESTAMP, 'create_before' => 0, 'end_date' => null, 'calendars_id' => 0]);

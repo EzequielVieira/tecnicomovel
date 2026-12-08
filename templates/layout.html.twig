@@ -33,7 +33,7 @@
     <script src="{{ urls.base }}/app.js?v={{ version }}" defer></script>
 </head>
 <body data-base="{{ urls.base }}"{% if focused|default(false) %} class="focused"{% endif %}>
-    <header class="topbar{{ section|default('') == 'home' ? '' : ' slim' }}">
+    <header class="topbar{{ section|default('') in ['home', 'agenda'] ? '' : ' slim' }}">
         {% block topbar %}{% endblock %}
     </header>
 
@@ -43,6 +43,7 @@
     <nav class="tabs" aria-label="Principal">
         {{ include('@tecnicomovel/logo.html.twig') }}
         <a href="{{ urls.home }}"{% if section == 'home' %} aria-current="page"{% endif %}>{{ icon.of('list') }}<span>Chamados</span></a>
+        {% if can_agenda %}<a href="{{ urls.agenda }}"{% if section == 'agenda' %} aria-current="page"{% endif %}>{{ icon.of('calendar') }}<span>Agenda</span></a>{% endif %}
         {% if can_create %}<a href="{{ urls.new }}"{% if section == 'new' %} aria-current="page"{% endif %}>{{ icon.of('plus') }}<span>Abrir chamado</span></a>{% endif %}
     </nav>
 

@@ -5,6 +5,8 @@ Plugin para GLPI 11 com telas próprias para celular e tablet. O técnico atende
 ## O que dá para fazer
 
 - **Ver a fila:** meus, do grupo, novos e todos, com busca por número, título ou requerente, filtro e ordem.
+- **Ver a agenda:** tarefas de chamados planejadas para o técnico, em ordem de horário: hoje, os próximos 6 dias e as atrasadas.
+- **Chegar ao local:** um botão abre o mapa com o endereço da localização do chamado.
 - **Atender:** assumir, registrar acompanhamento, registrar tarefa com tempo gasto, anexar fotos e arquivos, solucionar.
 - **Abrir chamado:** comum ou a partir de um modelo do GLPI. Campos obrigatórios, ocultos, preenchidos e somente leitura do modelo são respeitados.
 - **Vincular equipamento:** busca por nome, número de inventário ou de série. A ficha do equipamento mostra os chamados abertos dele e permite abrir outro.
@@ -17,6 +19,8 @@ Requisitos: GLPI 11.0 e PHP 8.2 ou mais novo.
 
 1. Copie esta pasta para `plugins/tecnicomovel` no servidor do GLPI. O nome da pasta precisa ser esse. A pasta `dev` é só para testes e não deve ir para produção.
 2. No GLPI, em **Configurar > Plug-ins**, instale e ative **Técnico Móvel**.
+
+Para atualizar, substitua a pasta pela versão nova. O GLPI desativa o plugin até você clicar em **Atualizar** e depois em **Ativar**, na mesma tela.
 
 O plugin não cria tabelas e não altera arquivos do GLPI. Desinstalar não apaga nenhum chamado.
 
@@ -42,6 +46,14 @@ As telas seguem o tema claro ou escuro do aparelho. Para fixar um deles, toque n
 Também há uma entrada em **Assistência > Técnico Móvel** e, em telas pequenas, um botão na página inicial do GLPI.
 
 Para ter o ícone no aparelho, abra o endereço e escolha **Adicionar à tela inicial** no menu do navegador (no iPhone, pelo botão Compartilhar do Safari).
+
+### Agenda
+
+Mostra as tarefas que têm data e horário e em que o técnico é o responsável. Quem planeja é o GLPI: na tarefa do chamado, escolha o técnico e use **Planejar esta tarefa**.
+
+### Como chegar
+
+O botão aparece quando a localização do chamado tem endereço ou coordenadas em **Configurar > Listas suspensas > Localizações**. Se a sala não tiver, vale o do nível acima, como o prédio. As coordenadas têm preferência. O endereço só é enviado ao Google Maps quando o técnico toca no botão.
 
 ### Se a conexão cair
 

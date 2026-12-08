@@ -1,0 +1,35 @@
+{% extends '@tecnicomovel/layout.html.twig' %}
+{% import '@tecnicomovel/icon.html.twig' as icon %}
+{% set section = 'agenda' %}
+{% block title %}Agenda{% endblock %}
+{% block topbar %}{{ include('@tecnicomovel/brand.html.twig', {heading: 'Agenda'}) }}{% endblock %}
+
+{% block main %}
+<div class="agenda">
+{% for key, day in days %}
+    <section class="day{{ key == 'late' ? ' overdue' }}">
+        <h2 class="label">{{ day.title }}{% if day.date %} · {{ day.date }}{% endif %}</h2>
+        {% if day.visits %}
+            <ul class="visits">
+            {% for visit in day.visits %}
+                <li class="visit{{ visit.done ? ' done' }}">
+                    <a class="visit-main" href="{{ visit.url }}">
+                        <span class="visit-time">{% if visit.begin_date %}<small>{{ visit.begin_date }}</small>{% endif %}<strong>{{ visit.begin }}</strong><small>até {{ visit.end }}</small></span>
+                        <span class="visit-body">
+                            <strong class="card-title">{{ visit.ticket.name ?: 'Sem título' }}</strong>
+                            {% if visit.text %}<span class="visit-text">{{ visit.text }}</span>{% endif %}
+                            {% if visit.done %}<span class="chips"><span class="badge ok">{{ icon.of('check') }}Concluída</span></span>
+                            {% elseif visit.late and key != 'late' %}<span class="chips"><span class="badge danger">{{ icon.of('clock') }}Passou do horário</span></span>{% endif %}
+                            <span class="muted">#{{ visit.ticket.id }}{% if visit.ticket.requester %} · {{ visit.ticket.requester }}{% endif %}{% if visit.ticket.location %} · {{ visit.ticket.location|replace({' > ': ' › '}) }}{% endif %}</span>
+                        </span>
+                    </a>
+                    {% if visit.directions and not visit.done %}<a class="visit-route" href="{{ visit.directions.url }}" target="_blank" rel="noopener noreferrer">{{ icon.of('route') }}Como chegar</a>{% endif %}
+                </li>
+            {% endfor %}
+            </ul>
+        {% else %}<p class="nothing">Nenhuma tarefa planejada para hoje.</p>{% endif %}
+    </section>
+{% endfor %}
+<p class="muted">Aparecem aqui as tarefas de chamados planejadas para você no GLPI: as de hoje, as dos próximos 6 dias e as atrasadas.</p>
+</div>
+{% endblock %}

@@ -68,6 +68,7 @@ final class TicketView
             'entity'     => Dropdown::getDropdownName('glpi_entities', $fields['entities_id']),
             'category'   => $fields['itilcategories_id'] > 0 ? Dropdown::getDropdownName('glpi_itilcategories', $fields['itilcategories_id']) : '',
             'location'   => $fields['locations_id'] > 0 ? Dropdown::getDropdownName('glpi_locations', $fields['locations_id']) : '',
+            'directions' => Place::directions((int) $fields['locations_id']),
             'ago'        => Text::ago($fields['date']),
             'opened'     => Text::dateTime($fields['date']),
             'due'        => Text::dateTime($fields['time_to_resolve']),
@@ -161,6 +162,7 @@ final class TicketView
                 $entry['has_state']        = in_array((int) $item['state'], [Planning::TODO, Planning::DONE], true);
                 $entry['done']             = (int) $item['state'] === Planning::DONE;
                 $entry['can_change_state'] = !empty($item['can_change_state']) && $entry['has_state'];
+                $entry['planned']          = Text::period($item['begin'], $item['end']);
                 $entry['technician']       = $item['users_id_tech'] > 0 ? getUserName($item['users_id_tech']) : '';
             }
             $entries[] = $entry;

@@ -10,6 +10,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Ticket;
+use TicketTask;
 
 /**
  * Base das rotas do plugin. Cada controlador declara `STRATEGY_CENTRAL_ACCESS`, que barra
@@ -27,6 +28,7 @@ abstract class MobileController extends AbstractController
         $parameters += [
             'urls' => [
                 'home'    => Url::to('/'),
+                'agenda'  => Url::to('/agenda'),
                 'new'     => Url::to('/novo'),
                 'base'    => Url::to(''),
                 'logos'   => $CFG_GLPI['root_doc'] . '/pics/logos',
@@ -35,6 +37,7 @@ abstract class MobileController extends AbstractController
             ],
             'version'    => PLUGIN_TECNICOMOVEL_VERSION . '-' . max(array_map(filemtime(...), glob(dirname(__DIR__) . '/public/app.*'))),
             'can_create' => Ticket::canCreate(),
+            'can_agenda' => TicketTask::canView(),
             'me'         => [
                 'name'    => getUserName(Session::getLoginUserID()),
                 'profile' => $_SESSION['glpiactiveprofile']['name'] ?? '',

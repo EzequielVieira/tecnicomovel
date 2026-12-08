@@ -58,6 +58,18 @@ final class Text
         return $time === false ? '' : date('d/m/Y H:i', $time);
     }
 
+    /** "08/12/2026, 14:00 às 15:30" */
+    public static function period(?string $begin, ?string $end): string
+    {
+        if (!$begin || !$end) {
+            return '';
+        }
+        $same_day = substr($begin, 0, 10) === substr($end, 0, 10);
+        return $same_day
+            ? date('d/m/Y, H:i', strtotime($begin)) . ' às ' . date('H:i', strtotime($end))
+            : self::dateTime($begin) . ' a ' . self::dateTime($end);
+    }
+
     public static function duration(int $seconds): string
     {
         $minutes = intdiv($seconds, MINUTE_TIMESTAMP);

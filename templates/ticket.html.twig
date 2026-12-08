@@ -30,7 +30,8 @@
             <div class="row"><i class="avatar" aria-hidden="true">{{ person.initials }}</i><div><strong>{{ person.name }}</strong><span class="muted">Requerente</span></div>
                 {% if person.phone %}<a class="call" href="tel:{{ person.phone|replace({' ': '', '(': '', ')': '', '-': ''}) }}" aria-label="Ligar para {{ person.name }}: {{ person.phone }}">{{ icon.of('phone') }}</a>{% endif %}</div>
         {% endfor %}
-        {% if ticket.location %}<div class="row"><i class="avatar symbol">{{ icon.of('pin') }}</i><div><strong>{{ ticket.location|replace({' > ': ' › '}) }}</strong><span class="muted">Localização</span></div></div>{% endif %}
+        {% if ticket.location %}<div class="row"><i class="avatar symbol">{{ icon.of('pin') }}</i><div><strong>{{ ticket.location|replace({' > ': ' › '}) }}</strong><span class="muted">{{ ticket.directions.address ?? '' ?: 'Localização' }}</span></div>
+            {% if ticket.directions %}<a class="call" href="{{ ticket.directions.url }}" target="_blank" rel="noopener noreferrer" aria-label="Como chegar" title="Como chegar">{{ icon.of('route') }}</a>{% endif %}</div>{% endif %}
         {% for item in ticket.equipment %}
             {% if item.url %}<a class="row" href="{{ item.url }}">{% else %}<div class="row">{% endif %}
                 <i class="avatar symbol">{{ icon.of('device') }}</i><span class="text"><strong>{{ item.name }}</strong><span class="muted">{{ item.detail }}</span></span>
@@ -57,12 +58,13 @@
     <section class="timeline" aria-labelledby="historico">
         <h2 class="label" id="historico">Histórico</h2>
         {% for entry in timeline %}
-            <article class="entry {{ entry.kind }}">
+            <article class="entry {{ entry.kind }}"{% if entry.kind == 'task' %} id="tarefa-{{ entry.id }}"{% endif %}>
                 <header><strong>{{ entry.title ?? {'followup': 'Acompanhamento', 'task': 'Tarefa', 'solution': 'Solução', 'document': 'Anexo', 'validation': 'Aprovação'}[entry.kind] }}</strong>
                     {% if entry.private %}<span class="badge">{{ icon.of('lock') }}Privado</span>{% endif %}</header>
                 <span class="muted when">{% if entry.author is defined %}{{ entry.author }} · {% endif %}<time title="{{ entry.date }}">{{ entry.ago }}</time></span>
                 {% if entry.content %}<div class="rich">{{ entry.content|raw }}</div>{% endif %}
                 {% if entry.kind == 'task' %}
+                    {% if entry.planned %}<p class="muted planned">{{ icon.of('calendar') }}{{ entry.planned }}</p>{% endif %}
                     {% if entry.duration or entry.technician %}<p class="muted">{{ [entry.technician, entry.duration]|filter(v => v)|join(' · ') }}</p>{% endif %}
                     {% if entry.can_change_state %}
                         <form data-send action="{{ ticket_url }}/tarefa/{{ entry.id }}/estado"><p class="form-error" role="alert" hidden></p>

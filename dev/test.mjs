@@ -118,6 +118,26 @@ await test('usuário sem grupo não vê chamados na fila do grupo', async () => 
     assert.equal(count(await page(reader, '/?fila=grupo'), 'class="card '), 0);
 });
 
+await test('agenda: atrasadas, hoje e próximos dias, só do técnico', async () => {
+    const html = await page(tech, '/agenda');
+    const order = ['Atrasadas', 'Testar o ponto de rede', 'Hoje', 'Conferir o estoque de peças', 'Trocar o rolete', 'Voltar para revisar'].map((text) => html.indexOf(text));
+    assert.ok(order.every((position, i) => position > (order[i - 1] ?? 0)), order.join());
+    assert.equal(count(html, 'class="visit-main"'), 4);
+    assert.doesNotMatch(html, /Tarefa de outra pessoa|Visita do mês que vem/);
+    assert.match(html, /08:00<\/strong><small>até 09:30/);
+    const none = await page(reader, '/agenda');
+    assert.match(none, /Nenhuma tarefa planejada para hoje/);
+    assert.equal(count(none, 'class="visit-main"'), 0);
+});
+await test('como chegar usa o endereço do nível acima', async () => {
+    const route = 'https://www.google.com/maps/dir/?api=1&amp;destination=Avenida+Afonso+Pena%2C+1500%2C+Centro%2C+Belo+Horizonte%2C+MG"';
+    const html = await page(tech, '/chamado/1');
+    assert.ok(html.includes(route), html.match(/google[^"]*/)?.[0]);
+    assert.match(html, /\d, 08:00 às 09:30/);
+    assert.equal(count(await page(tech, '/agenda'), route), 2, 'tarefas em aberto do chamado com endereço');
+    assert.doesNotMatch(await page(tech, '/chamado/2'), /google/);
+});
+
 await test('abre chamado comum com foto e equipamento, sem duplicar no reenvio', async () => {
     const fields = { entities_id: 0, type: 1, template: 0, name: 'Teste <b>comum</b>', content: 'Linha 1\nLinha <script>2', urgency: 3, 'equipment[]': 'Computer:1', assign_me: 1 };
     const options = { files: [['foto.png', image()]], key: 'envio-teste-novo' };
@@ -256,7 +276,7 @@ await test('somente leitura: vê, mas nenhuma ação passa', async () => {
     await page(reader, '/novo', 403);
 });
 await test('autoatendimento não entra', async () => {
-    for (const path of ['/', '/chamado/1', '/novo', '/equipamento?tipo=Computer&id=1', '/chamado/1/relatorio']) await page(requester, path, 403);
+    for (const path of ['/', '/agenda', '/chamado/1', '/novo', '/equipamento?tipo=Computer&id=1', '/chamado/1/relatorio']) await page(requester, path, 403);
     assert.equal((await requester.json('/token')).status, 403);
     assert.equal((await requester.post('/chamado/1/acompanhamento', { content: 'x' })).status, 403);
 });
