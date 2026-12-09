@@ -27,6 +27,15 @@ final class Report extends GLPIPDF
         ));
         $entries = array_reverse($entries); // ordem em que aconteceu
 
+        // Foto tirada numa pergunta do formulário leva o nome da pergunta na legenda.
+        $form      = TemplateFormsBridge::describe($ticket);
+        $questions = [];
+        foreach ($form['answers'] ?? [] as $answer) {
+            foreach ($answer['photos'] as $photo) {
+                $questions[$photo['id']] = $answer['name'];
+            }
+        }
+
         $photos = [];
         $files  = [];
         foreach ($entries as &$entry) {
@@ -34,7 +43,9 @@ final class Report extends GLPIPDF
             $entry['text'] = Text::fromHtml($entry['content']);
             foreach ($entry['documents'] as $document) {
                 if ($document['is_image'] && self::isPrintable($document['path'])) {
-                    $photos[] = $document + ['caption' => $entry['author'] . ', ' . $entry['date']];
+                    $photos[] = $document + ['caption' => isset($questions[$document['id']])
+                        ? $questions[$document['id']] . ', ' . $entry['date']
+                        : $entry['author'] . ', ' . $entry['date']];
                 } else {
                     $files[] = $document['name'];
                 }
@@ -44,7 +55,6 @@ final class Report extends GLPIPDF
 
         $details         = TicketView::details($ticket);
         $details['text'] = Text::fromHtml($details['content']);
-        $form            = TemplateFormsBridge::describe($ticket);
 
         $pdf = new self(['font' => 'dejavusans', 'font_size' => 9, 'margin_left' => 14, 'margin_right' => 14, 'margin_top' => self::BAND_HEIGHT + 6], null, "Chamado {$details['id']}");
         $pdf->writeHTML(TemplateRenderer::getInstance()->render('@tecnicomovel/report.html.twig', [

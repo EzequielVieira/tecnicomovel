@@ -9,6 +9,7 @@ use Session;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Ticket;
 use TicketTask;
 
@@ -30,6 +31,7 @@ abstract class MobileController extends AbstractController
                 'home'    => Url::to('/'),
                 'agenda'  => Url::to('/agenda'),
                 'new'     => Url::to('/novo'),
+                'create'  => Url::to('/novo/abrir'),
                 'base'    => Url::to(''),
                 'logos'   => $CFG_GLPI['root_doc'] . '/pics/logos',
                 'desktop' => $CFG_GLPI['root_doc'] . '/front/central.php',
@@ -76,10 +78,15 @@ abstract class MobileController extends AbstractController
      * Executa uma ação e responde em JSON. Se o celular repetir o envio porque perdeu a
      * resposta, devolve o primeiro resultado em vez de gravar de novo.
      *
+     * Só aceita POST, porque o GLPI não confere o token CSRF nos outros métodos.
+     *
      * @param callable(): array<string, mixed> $action
      */
     protected function act(Request $request, callable $action): JsonResponse
     {
+        if ($request->getRealMethod() !== Request::METHOD_POST) {
+            throw new MethodNotAllowedHttpException([Request::METHOD_POST]);
+        }
         $this->checkAccess();
         $key  = (string) $request->headers->get('X-Envio-Id', '');
         $done = $_SESSION['plugin_tecnicomovel_done'] ?? [];

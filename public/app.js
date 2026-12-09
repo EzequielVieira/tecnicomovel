@@ -247,6 +247,266 @@
         }));
     });
 
+    /* ---------- Formulário aberto: cada pergunta é salva ao ser respondida ---------- */
+    const answers = $('form[data-answers]');
+    if (answers) {
+        const action = answers.getAttribute('action');
+        const panel = answers.closest('[data-form-panel]');
+        const unsaved = new Set(); // perguntas com mudança ainda não gravada
+        const timers = {};
+        let queue = Promise.resolve(); // um envio por vez, na ordem em que o técnico respondeu
+        const questionOf = (node) => node.closest('[data-question]');
+        const number = (text) => Number.parseFloat(String(text).trim().replace(/\s/g, '').replace(',', '.'));
+
+        function setState(question, kind, text) {
+            const box = $('[data-state]', question);
+            box.dataset.kind = kind;
+            box.textContent = text;
+            box.hidden = !text;
+        }
+
+        function showProblem(question, message) {
+            const box = $('.form-error', question);
+            box.textContent = message || '';
+            box.hidden = !message;
+        }
+
+        function valueOf(question) {
+            const id = question.dataset.question;
+            const radios = $$(`input[type=radio][name="answers[${id}]"]`, question);
+            if (radios.length) return radios.find((radio) => radio.checked)?.value || '';
+            const box = $(`input[type=checkbox][name="answers[${id}]"]`, question);
+            if (box) return box.checked ? '1' : '0';
+            return $(`[name="answers[${id}]"]:not([type=hidden])`, question)?.value ?? '';
+        }
+
+        // Aviso imediato, antes da resposta do servidor (que confirma ou corrige).
+        function localCheck(question) {
+            const { type, min, max, alert } = question.dataset;
+            const value = valueOf(question);
+            let wrong = false;
+            if (type === 'yesno') wrong = Boolean(alert) && value === alert;
+            if (type === 'number' && value.trim() !== '') {
+                const n = number(value);
+                wrong = !Number.isNaN(n) && ((min !== undefined && n < Number(min)) || (max !== undefined && n > Number(max)));
+            }
+            markNonConform(question, wrong);
+        }
+
+        function markNonConform(question, wrong) {
+            const was = question.classList.contains('nonconform');
+            question.classList.toggle('nonconform', wrong);
+            $('[data-alert-text]', question).hidden = !wrong;
+            // Item com problema: abre a observação para o técnico explicar.
+            const note = $('.q-note', question);
+            if (wrong && !was && note?.hidden) openNote(question, false);
+        }
+
+        function openNote(question, focus) {
+            const note = $('.q-note', question);
+            note.hidden = false;
+            const toggle = $('[data-note-toggle]', question);
+            if (toggle) {
+                toggle.setAttribute('aria-expanded', 'true');
+                toggle.hidden = true;
+            }
+            if (focus) $('textarea', note).focus();
+        }
+
+        function photoItem(question, photo) {
+            const link = el('a', { href: photo.url, target: '_blank', rel: 'noopener' });
+            link.append(photo.is_image ? el('img', { src: photo.url, alt: photo.name, loading: 'lazy' }) : photo.name);
+            const item = el('li', {}, link);
+            if (photo.can_remove) {
+                const remove = el('button', { type: 'button', textContent: '×', ariaLabel: `Remover ${photo.name}` });
+                remove.dataset.removePhoto = photo.id;
+                item.append(remove);
+            }
+            return item;
+        }
+
+        // Atualiza a tela com a situação que o servidor devolveu.
+        function apply(state) {
+            if (!state) return;
+            const pending = state.pending.length;
+            const wrong = state.nonconform.length;
+            $('[data-form-count]', panel).textContent = `${state.answered} de ${state.total}`;
+            const bar = $('[data-form-progress]', panel);
+            bar.max = state.total;
+            bar.value = state.answered;
+            const parts = [];
+            if (!pending && state.answered === state.total) parts.push('Tudo respondido');
+            if (pending) parts.push((pending === 1 ? 'Falta 1 obrigatória' : `Faltam ${pending} obrigatórias`) + (state.blocks ? ' para solucionar' : ''));
+            if (wrong) parts.push(wrong === 1 ? '1 item não conforme' : `${wrong} itens não conformes`);
+            $('[data-form-status]', panel).textContent = parts.join(' · ');
+
+            for (const [id, info] of Object.entries(state.questions)) {
+                const question = $(`[data-question="${id}"]`, answers);
+                if (!question) continue;
+                question.classList.toggle('missing', info.missing);
+                if (!unsaved.has(id)) markNonConform(question, info.nonconform);
+                $('[data-photos]', question).replaceChildren(...info.photos.map((photo) => photoItem(question, photo)));
+            }
+
+            // Folha de solução: bloqueio e lista do que falta.
+            const blocked = state.blocks && pending > 0;
+            const lock = $('[data-solve-blocked]');
+            if (lock) {
+                lock.hidden = !blocked;
+                $('[data-pending-list]', lock).replaceChildren(...state.pending.map((name) => el('li', { textContent: name })));
+            }
+            const solve = $('[data-solve-form]');
+            if (solve) {
+                solve.hidden = blocked;
+                solve.closest('dialog').setAttribute('aria-labelledby', blocked ? 'solucao-bloqueio-titulo' : 'solucao-titulo');
+            }
+            const note = $('[data-nonconform-note]');
+            if (note) {
+                note.hidden = !wrong;
+                $('[data-nonconform-text]', note).textContent = `${wrong === 1 ? '1 item não conforme' : `${wrong} itens não conformes`} no formulário: ${state.nonconform.join('; ')}. Diga na solução o que foi feito.`;
+            }
+        }
+
+        async function post(path, data) {
+            const { token } = await request('token');
+            return request(path, { method: 'POST', body: data, headers: { 'X-Glpi-Csrf-Token': token, 'X-Envio-Id': newKey() } });
+        }
+
+        function failed(question, failure) {
+            const offline = navigator.onLine === false || /conexão/.test(failure.message);
+            setState(question, 'error', offline ? 'Sem conexão. Tocar para tentar' : 'Não salvo. Tocar para tentar');
+            showProblem(question, offline ? '' : failure.message);
+        }
+
+        function save(question) {
+            const id = question.dataset.question;
+            clearTimeout(timers[id]);
+            const data = new FormData();
+            data.append(`answers[${id}]`, valueOf(question));
+            const note = $(`[name="notes[${id}]"]`, question);
+            if (note) data.append(`notes[${id}]`, note.value);
+            unsaved.add(id);
+            dirty.add(answers);
+            setState(question, 'saving', 'Salvando…');
+            queue = queue.then(async () => {
+                try {
+                    const result = await post(action, data);
+                    // Se o técnico mexeu de novo enquanto enviava, o próximo envio já está na fila.
+                    if (!timers[id] || timers[id] === 'sent') {
+                        unsaved.delete(id);
+                        setState(question, 'saved', 'Salvo');
+                        showProblem(question, '');
+                    }
+                    apply(result.form);
+                } catch (failure) {
+                    failed(question, failure);
+                }
+                if (!unsaved.size) dirty.delete(answers);
+            });
+            timers[id] = 'sent';
+            return queue;
+        }
+
+        answers.addEventListener('submit', (event) => event.preventDefault());
+        answers.addEventListener('change', (event) => {
+            const question = questionOf(event.target);
+            if (!question || event.target.type === 'file') return;
+            localCheck(question);
+            save(question);
+        });
+        answers.addEventListener('input', (event) => {
+            const question = questionOf(event.target);
+            if (!question || !event.target.matches('input[type=text], textarea')) return;
+            const id = question.dataset.question;
+            localCheck(question);
+            unsaved.add(id);
+            dirty.add(answers);
+            setState(question, 'typing', '');
+            clearTimeout(timers[id]);
+            timers[id] = setTimeout(() => save(question), 1500);
+        });
+
+        // Tocar de novo na opção marcada desmarca (Sim/Não/Não se aplica e listas curtas).
+        answers.addEventListener('pointerdown', (event) => {
+            const radio = event.target.closest('.segmented label')?.querySelector('input');
+            if (radio) radio.dataset.was = radio.checked ? '1' : '';
+        });
+        answers.addEventListener('click', (event) => {
+            const radio = event.target.closest('.segmented input');
+            if (radio && radio.dataset.was === '1') {
+                radio.dataset.was = '';
+                radio.checked = false;
+                radio.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+
+        answers.addEventListener('click', async (event) => {
+            const question = questionOf(event.target);
+            if (!question) return;
+            if (event.target.closest('[data-state]')?.dataset.kind === 'error') {
+                save(question);
+                return;
+            }
+            if (event.target.closest('[data-note-toggle]')) {
+                openNote(question, true);
+                return;
+            }
+            const remove = event.target.closest('[data-remove-photo]');
+            if (remove && confirm('Remover esta foto da pergunta? Ela também sai dos anexos do chamado.')) {
+                setState(question, 'saving', 'Removendo foto…');
+                try {
+                    apply((await post(`${action}/${question.dataset.question}/fotos/${remove.dataset.removePhoto}/remover`, new FormData())).form);
+                    setState(question, 'saved', 'Foto removida');
+                } catch (failure) {
+                    setState(question, 'error', '');
+                    showProblem(question, failure.message);
+                }
+            }
+        });
+
+        $$('[data-photo-input]', answers).forEach((input) => input.addEventListener('change', async () => {
+            const question = questionOf(input);
+            const tool = input.closest('.tool');
+            const files = [...input.files];
+            input.value = '';
+            if (!files.length) return;
+            tool.setAttribute('aria-busy', 'true');
+            setState(question, 'saving', files.length === 1 ? 'Enviando foto…' : `Enviando ${files.length} fotos…`);
+            showProblem(question, '');
+            try {
+                const data = new FormData();
+                for (const file of files) {
+                    const small = await shrink(file);
+                    data.append('arquivos[]', small, small.name);
+                }
+                apply((await post(`${action}/${question.dataset.question}/fotos`, data)).form);
+                setState(question, 'saved', files.length === 1 ? 'Foto salva' : 'Fotos salvas');
+            } catch (failure) {
+                setState(question, 'error', '');
+                showProblem(question, failure.message);
+            } finally {
+                tool.removeAttribute('aria-busy');
+            }
+        }));
+
+        // A conexão voltou: envia o que ficou para trás.
+        window.addEventListener('online', () => {
+            unsaved.forEach((id) => {
+                const question = $(`[data-question="${id}"]`, answers);
+                if (question && $('[data-state]', question).dataset.kind === 'error') save(question);
+            });
+        });
+
+        // "Ir para o que falta", na folha de solução bloqueada.
+        document.addEventListener('click', (event) => {
+            if (!event.target.closest('[data-goto-pending]')) return;
+            event.target.closest('dialog')?.close();
+            const first = $('.question.missing', answers) || panel;
+            first.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            $('input:not([type=hidden]), select, textarea', first)?.focus({ preventScroll: true });
+        });
+    }
+
     /* ---------- Seletor com busca ---------- */
     function optionButton(item, choose) {
         const button = el('button', { type: 'button' }, item.text);

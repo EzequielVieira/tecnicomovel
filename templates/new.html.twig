@@ -6,7 +6,7 @@
 {% block topbar %}<a class="icon-button" href="{{ urls.home }}" data-back aria-label="Fechar">{{ icon.of('close') }}</a><h1>Novo chamado</h1>{% endblock %}
 
 {% block main %}
-<form class="new-ticket" data-send data-new action="{{ urls.new }}" data-rules="{{ rules|json_encode }}">
+<form class="new-ticket" data-send data-new action="{{ urls.create }}" data-rules="{{ rules|json_encode }}">
     <div class="notice" data-unsupported hidden><p></p><a href="{{ desktop_url }}">Abrir pela tela completa</a></div>
 
     {# O modelo e a entidade mudam os outros campos, por isso vêm antes. #}

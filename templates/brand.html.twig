@@ -1,3 +1,9 @@
+{# Topo do cabeçalho azul-marinho: logo, conta, título e uma linha de situação. #}
 {% import '@tecnicomovel/icon.html.twig' as icon %}
-<div class="brand">{{ include('@tecnicomovel/logo.html.twig') }}<i></i><h1>{{ heading }}</h1>
-    <button type="button" class="icon-button outlined" data-open="conta" aria-label="Minha conta">{{ icon.of('user') }}</button></div>
+<svg class="hero-arc" viewBox="0 0 200 200" aria-hidden="true"><path d="M154.2 49.8A81 81 0 1 1 81.5 31.1L77.4 13.6 123 32.7 90.6 70.1 86.5 52.6A59 59 0 1 0 139.5 66.2a11 11 0 0 1 14.7-16.4z"/></svg>
+<div class="brand">{{ include('@tecnicomovel/logo.html.twig') }}
+    <button type="button" class="icon-button hero-button" data-open="conta" aria-label="Minha conta">{{ icon.of('user') }}</button></div>
+<div class="hero-title">
+    <h1>{{ heading }}</h1>
+    {% if status|default('') %}<p class="hero-status{{ status_late|default(false) ? ' late' }}"><span class="pulse" aria-hidden="true"></span>{{ status }}</p>{% endif %}
+</div>

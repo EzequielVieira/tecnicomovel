@@ -2,14 +2,20 @@
 
 namespace GlpiPlugin\Tecnicomovel;
 
+use GlpiPlugin\Templateforms\Answer;
+use GlpiPlugin\Templateforms\Photos;
 use GlpiPlugin\Templateforms\Question;
 use GlpiPlugin\Templateforms\TicketForm;
+use InvalidArgumentException;
 use Plugin;
 use Ticket;
 
 /**
  * Único ponto de contato com o plugin opcional `templateforms`. Sem ele, o resto do
  * plugin se comporta como se nenhum chamado tivesse formulário.
+ *
+ * Observação, fotos, Sim/Não e faixa de valores exigem o templateforms 1.1.0; com a
+ * versão 1.0.0 o formulário funciona como antes.
  */
 final class TemplateFormsBridge
 {
@@ -20,33 +26,90 @@ final class TemplateFormsBridge
             : null;
     }
 
-    /** @return array{answers: array<int, array<string, mixed>>, answered: int, total: int, pending: string[], blocks: bool, can_answer: bool}|null */
+    /** templateforms 1.1.0 ou mais novo. */
+    private static function extended(): bool
+    {
+        return class_exists(Photos::class) && method_exists(TicketForm::class, 'addPhotos');
+    }
+
+    /** @return array<string, mixed>|null formulário do chamado, pronto para a tela */
     public static function describe(Ticket $ticket): ?array
     {
         $form = self::form((int) $ticket->getID());
         if ($form === null) {
             return null;
         }
-        $answers = array_map(
-            static fn(array $row): array => [
-                'id'          => (int) $row['id'],
+        $extended   = self::extended();
+        $can_answer = TicketForm::canAnswer($ticket);
+        $can_attach = $extended && TicketForm::canAttach($ticket);
+        $photos     = $extended ? Photos::forForm($form) : [];
+
+        $answers = [];
+        foreach ($form->getAnswers() as $row) {
+            $id     = (int) $row['id'];
+            $mode   = $extended ? (int) $row['photos'] : 0;
+            $list   = array_map(static fn(array $photo): array => [
+                'id'         => $photo['id'],
+                'name'       => $photo['filename'] ?: $photo['name'],
+                'url'        => Url::document($photo['id'], (int) $ticket->getID()),
+                'is_image'   => $photo['is_image'],
+                'can_remove' => TicketForm::canRemovePhoto($ticket, $photo),
+            ], $photos[$id] ?? []);
+            $answers[] = [
+                'id'          => $id,
                 'name'        => $row['name'],
                 'description' => $row['description'],
                 'type'        => $row['type'],
                 'options'     => Question::decodeOptions($row['options']),
                 'mandatory'   => (bool) $row['is_mandatory'],
                 'value'       => $row['value'],
-            ],
-            $form->getAnswers()
-        );
-        return [
+                'shown'       => self::shown($row),
+                'input'       => $row['type'] === 'number' && $row['value'] !== null ? str_replace('.', ',', (string) $row['value']) : $row['value'],
+                'unit'        => $extended ? (string) $row['unit'] : '',
+                'min'         => $extended && $row['min_value'] !== null ? (float) $row['min_value'] : null,
+                'max'         => $extended && $row['max_value'] !== null ? (float) $row['max_value'] : null,
+                'range'       => $extended ? self::comma(Answer::rangeLabel($row)) : '',
+                'alert'       => $extended ? (string) $row['alert_value'] : '',
+                'nonconform'  => $extended && Answer::isNonConform($row),
+                'allow_note'  => $extended && (bool) $row['allow_note'],
+                'note'        => $extended ? $row['note'] : null,
+                'photos_mode' => $mode,
+                'photos'      => $list,
+                'missing'     => ($row['is_mandatory'] && $row['value'] === null)
+                    || ($mode === 2 && $list === []),
+            ];
+        }
+
+        return self::summary($form) + [
             'answers'    => $answers,
+            'blocks'     => (bool) $form->fields['is_blocking'],
+            'can_answer' => $can_answer,
+            'can_attach' => $can_attach,
+            'extended'   => $extended,
+        ];
+    }
+
+    /**
+     * Situação do formulário, para a lista e para a resposta de cada gravação.
+     *
+     * @return array{answered: int, total: int, pending: string[], nonconform: string[]}
+     */
+    private static function summary(TicketForm $form): array
+    {
+        $answers = $form->getAnswers();
+        return [
             'answered'   => count(array_filter($answers, static fn(array $a): bool => $a['value'] !== null)),
             'total'      => count($answers),
             'pending'    => $form->getPendingMandatory(),
-            'blocks'     => (bool) $form->fields['is_blocking'],
-            'can_answer' => TicketForm::canAnswer($ticket),
+            'nonconform' => self::extended() ? $form->getNonConformities() : [],
         ];
+    }
+
+    /** @return array{answered: int, total: int, pending: string[], nonconform: string[]}|null */
+    public static function status(int $tickets_id): ?array
+    {
+        $form = self::form($tickets_id);
+        return $form === null ? null : self::summary($form);
     }
 
     public static function countPending(int $tickets_id): int
@@ -62,10 +125,75 @@ final class TemplateFormsBridge
 
     /**
      * @param array<int|string, mixed> $values
+     * @param array<int|string, mixed> $notes
      * @return array{saved: int, invalid: string[]}
      */
-    public static function save(Ticket $ticket, array $values): array
+    public static function save(Ticket $ticket, array $values, array $notes = []): array
     {
-        return self::form((int) $ticket->getID())->saveAnswers($values);
+        $form = self::form((int) $ticket->getID());
+        return self::extended() ? $form->saveAnswers($values, $notes) : $form->saveAnswers($values);
+    }
+
+    /**
+     * @param array{_filename?: string[], _prefix_filename?: string[]} $upload
+     *
+     * @throws Refused
+     */
+    public static function addPhotos(Ticket $ticket, int $answers_id, array $upload): int
+    {
+        if (!self::extended()) {
+            throw new Refused('Atualize o plugin de formulários para enviar fotos nas perguntas.');
+        }
+        if (!TicketForm::canAttach($ticket)) {
+            throw new Refused('Seu perfil não permite anexar fotos a este chamado.');
+        }
+        try {
+            return self::form((int) $ticket->getID())->addPhotos($answers_id, $upload);
+        } catch (InvalidArgumentException $exception) {
+            throw new Refused($exception->getMessage());
+        }
+    }
+
+    /** @throws Refused */
+    public static function removePhoto(Ticket $ticket, int $answers_id, int $documents_id): void
+    {
+        $form = self::extended() ? self::form((int) $ticket->getID()) : null;
+        $photo = null;
+        foreach ($form === null ? [] : (Photos::forForm($form)[$answers_id] ?? []) as $candidate) {
+            if ($candidate['id'] === $documents_id) {
+                $photo = $candidate;
+            }
+        }
+        if ($photo === null) {
+            throw new Refused('Esta foto não está mais na pergunta.');
+        }
+        if (!TicketForm::canRemovePhoto($ticket, $photo)) {
+            throw new Refused('Só quem enviou a foto pode removê-la.');
+        }
+        $form->removePhoto($answers_id, $documents_id);
+    }
+
+    /**
+     * Resposta como texto, para leitura e para o relatório.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function shown(array $row): string
+    {
+        $value = $row['value'];
+        return match (true) {
+            $row['type'] === 'checkbox' => $value ? 'Sim' : 'Não',
+            $value === null             => '',
+            $row['type'] === 'date'     => date('d/m/Y', (int) strtotime((string) $value)),
+            $row['type'] === 'number'   => trim(str_replace('.', ',', (string) $value) . ' ' . ($row['unit'] ?? '')),
+            $row['type'] === 'yesno'    => ['yes' => 'Sim', 'no' => 'Não', 'na' => 'Não se aplica'][$value] ?? (string) $value,
+            default                     => (string) $value,
+        };
+    }
+
+    /** O Técnico Móvel é em português: vírgula decimal, mesmo que o GLPI do usuário use ponto. */
+    private static function comma(string $text): string
+    {
+        return (string) preg_replace('/(\d)\.(\d)/', '$1,$2', $text);
     }
 }

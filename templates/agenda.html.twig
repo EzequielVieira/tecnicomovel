@@ -2,13 +2,20 @@
 {% import '@tecnicomovel/icon.html.twig' as icon %}
 {% set section = 'agenda' %}
 {% block title %}Agenda{% endblock %}
-{% block topbar %}{{ include('@tecnicomovel/brand.html.twig', {heading: 'Agenda'}) }}{% endblock %}
+{% set today = days|filter(d => d.title == 'Hoje')|first %}
+{% set left = today ? today.visits|filter(v => not v.done)|length : 0 %}
+{% set late = days.late is defined ? days.late.visits|length : 0 %}
+{% block topbar %}{{ include('@tecnicomovel/brand.html.twig', {
+    heading: 'Agenda',
+    status: (left == 0 ? 'Nada pendente para hoje' : (left == 1 ? '1 tarefa para hoje' : left ~ ' tarefas para hoje')) ~ (late ? ' · ' ~ (late == 1 ? '1 atrasada' : late ~ ' atrasadas') : ''),
+    status_late: late > 0,
+}) }}{% endblock %}
 
 {% block main %}
 <div class="agenda">
 {% for key, day in days %}
     <section class="day{{ key == 'late' ? ' overdue' }}">
-        <h2 class="label">{{ day.title }}{% if day.date %} · {{ day.date }}{% endif %}</h2>
+        <h2 class="section-title">{{ day.title }}{% if day.date %} <span>{{ day.date }}</span>{% endif %}</h2>
         {% if day.visits %}
             <ul class="visits">
             {% for visit in day.visits %}

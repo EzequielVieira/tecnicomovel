@@ -31,13 +31,17 @@ use TicketTask;
 /**
  * Ações (POST, com token CSRF conferido pelo GLPI). Cada uma confere a permissão no
  * servidor e monta a entrada campo a campo: nada do POST é repassado inteiro ao GLPI.
+ *
+ * As rotas não declaram `methods: ['POST']`: até a versão 11.0.6, o GLPI compara todo envio
+ * a plugins como se fosse GET e o recusa com erro 500. Quem exige o POST é `act()`. Pelo
+ * mesmo motivo, nenhuma ação pode usar o endereço de uma tela.
  */
 #[SecurityStrategy(Firewall::STRATEGY_CENTRAL_ACCESS)]
 final class ActionController extends MobileController
 {
     private const MAX_TASK_DURATION = 24 * HOUR_TIMESTAMP;
 
-    #[Route('/novo', name: 'create', methods: ['POST'])]
+    #[Route('/novo/abrir', name: 'create')]
     public function create(Request $request): Response
     {
         return $this->act($request, static function () use ($request): array {
@@ -54,7 +58,7 @@ final class ActionController extends MobileController
         });
     }
 
-    #[Route('/chamado/{id}/assumir', name: 'assume', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route('/chamado/{id}/assumir', name: 'assume', requirements: ['id' => '\d+'])]
     public function assume(int $id, Request $request): Response
     {
         return $this->on($id, 'assume', $request, static function (Ticket $ticket): array {
@@ -73,7 +77,7 @@ final class ActionController extends MobileController
         });
     }
 
-    #[Route('/chamado/{id}/acompanhamento', name: 'followup', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route('/chamado/{id}/acompanhamento', name: 'followup', requirements: ['id' => '\d+'])]
     public function followup(int $id, Request $request): Response
     {
         return $this->on($id, 'followup', $request, function (Ticket $ticket, array $can) use ($request): array {
@@ -90,7 +94,7 @@ final class ActionController extends MobileController
         });
     }
 
-    #[Route('/chamado/{id}/tarefa', name: 'task', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route('/chamado/{id}/tarefa', name: 'task', requirements: ['id' => '\d+'])]
     public function task(int $id, Request $request): Response
     {
         return $this->on($id, 'task', $request, function (Ticket $ticket, array $can) use ($request): array {
@@ -114,7 +118,7 @@ final class ActionController extends MobileController
         });
     }
 
-    #[Route('/chamado/{id}/tarefa/{task_id}/estado', name: 'task_state', requirements: ['id' => '\d+', 'task_id' => '\d+'], methods: ['POST'])]
+    #[Route('/chamado/{id}/tarefa/{task_id}/estado', name: 'task_state', requirements: ['id' => '\d+', 'task_id' => '\d+'])]
     public function taskState(int $id, int $task_id, Request $request): Response
     {
         $this->ticket($id);
@@ -123,9 +127,11 @@ final class ActionController extends MobileController
             if (!$task->getFromDB($task_id) || (int) $task->fields['tickets_id'] !== $id) {
                 throw new NotFoundHttpException();
             }
+            // canChangeState() não existe no GLPI 11.0.6, que confere canUpdateItem() neste caso.
+            $allowed = method_exists($task, 'canChangeState') ? $task->canChangeState() : $task->canUpdateItem();
             if (
                 !$task->can($task_id, READ)
-                || !$task->canChangeState()
+                || !$allowed
                 || !in_array((int) $task->fields['state'], [Planning::TODO, Planning::DONE], true)
             ) {
                 throw new AccessDeniedHttpException();
@@ -144,7 +150,7 @@ final class ActionController extends MobileController
         });
     }
 
-    #[Route('/chamado/{id}/anexo', name: 'attach', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route('/chamado/{id}/anexo', name: 'attach', requirements: ['id' => '\d+'])]
     public function attach(int $id, Request $request): Response
     {
         return $this->on($id, 'attach', $request, static function (Ticket $ticket) use ($request): array {
@@ -172,7 +178,7 @@ final class ActionController extends MobileController
         });
     }
 
-    #[Route('/chamado/{id}/solucao', name: 'solution', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route('/chamado/{id}/solucao', name: 'solution', requirements: ['id' => '\d+'])]
     public function solution(int $id, Request $request): Response
     {
         return $this->on($id, 'solve', $request, function (Ticket $ticket) use ($request): array {
@@ -192,7 +198,7 @@ final class ActionController extends MobileController
         });
     }
 
-    #[Route('/chamado/{id}/equipamento', name: 'link', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[Route('/chamado/{id}/equipamento', name: 'link', requirements: ['id' => '\d+'])]
     public function link(int $id, Request $request): Response
     {
         return $this->on($id, 'link', $request, static function (Ticket $ticket) use ($request): array {
@@ -216,24 +222,84 @@ final class ActionController extends MobileController
         });
     }
 
-    #[Route('/chamado/{id}/formulario', name: 'form', requirements: ['id' => '\d+'], methods: ['POST'])]
+    /**
+     * Grava respostas e observações. O app manda uma pergunta por vez, assim que o técnico
+     * responde; a resposta traz a situação do formulário para a tela se atualizar.
+     */
+    #[Route('/chamado/{id}/formulario', name: 'form', requirements: ['id' => '\d+'])]
     public function form(int $id, Request $request): Response
     {
         return $this->on($id, 'answer', $request, static function (Ticket $ticket) use ($request): array {
-            $result = TemplateFormsBridge::save($ticket, $request->request->all('answers'));
+            $result = TemplateFormsBridge::save($ticket, $request->request->all('answers'), $request->request->all('notes'));
             if ($result['invalid'] !== []) {
                 throw new Refused(
                     'Confira estas respostas, que não foram gravadas: ' . implode('; ', $result['invalid'])
                     . ($result['saved'] > 0 ? '. As demais foram salvas.' : '.')
                 );
             }
-            $pending = TemplateFormsBridge::countPending((int) $ticket->getID());
-            return ['message' => match ($pending) {
-                0       => 'Respostas salvas. Nenhuma obrigatória pendente.',
-                1       => 'Respostas salvas. Falta 1 obrigatória.',
-                default => "Respostas salvas. Faltam $pending obrigatórias.",
-            }];
+            $status  = TemplateFormsBridge::status((int) $ticket->getID());
+            $pending = count($status['pending'] ?? []);
+            return [
+                'message' => match ($pending) {
+                    0       => 'Respostas salvas. Nenhuma obrigatória pendente.',
+                    1       => 'Respostas salvas. Falta 1 obrigatória.',
+                    default => "Respostas salvas. Faltam $pending obrigatórias.",
+                },
+                'form'    => self::formState($ticket),
+            ];
         });
+    }
+
+    #[Route('/chamado/{id}/formulario/{answer}/fotos', name: 'form_photos', requirements: ['id' => '\d+', 'answer' => '\d+'])]
+    public function formPhotos(int $id, int $answer, Request $request): Response
+    {
+        return $this->on($id, 'answer', $request, static function (Ticket $ticket) use ($answer, $request): array {
+            $files = Uploads::collect($request, true);
+            if ($files === []) {
+                throw new Refused('Escolha uma foto.');
+            }
+            $added = TemplateFormsBridge::addPhotos($ticket, $answer, $files);
+            if ($added === 0) {
+                Messages::refuse('A foto não foi anexada.');
+            }
+            return ['message' => $added === 1 ? 'Foto anexada.' : "$added fotos anexadas.", 'form' => self::formState($ticket)];
+        });
+    }
+
+    #[Route('/chamado/{id}/formulario/{answer}/fotos/{document}/remover', name: 'form_photo_remove', requirements: ['id' => '\d+', 'answer' => '\d+', 'document' => '\d+'])]
+    public function formPhotoRemove(int $id, int $answer, int $document, Request $request): Response
+    {
+        return $this->on($id, 'answer', $request, static function (Ticket $ticket) use ($answer, $document): array {
+            TemplateFormsBridge::removePhoto($ticket, $answer, $document);
+            return ['message' => 'Foto removida.', 'form' => self::formState($ticket)];
+        });
+    }
+
+    /**
+     * O que a tela precisa para se atualizar depois de gravar: contagens, pendências e,
+     * por pergunta, se está pendente, se é não conforme e as fotos.
+     *
+     * @return array<string, mixed>
+     */
+    private static function formState(Ticket $ticket): array
+    {
+        $form = TemplateFormsBridge::describe($ticket) ?? ['answers' => []];
+        $questions = [];
+        foreach ($form['answers'] as $answer) {
+            $questions[$answer['id']] = [
+                'missing'    => $answer['missing'],
+                'nonconform' => $answer['nonconform'],
+                'photos'     => $answer['photos'],
+            ];
+        }
+        return [
+            'answered'   => $form['answered'] ?? 0,
+            'total'      => $form['total'] ?? 0,
+            'pending'    => $form['pending'] ?? [],
+            'nonconform' => $form['nonconform'] ?? [],
+            'blocks'     => $form['blocks'] ?? false,
+            'questions'  => $questions,
+        ];
     }
 
     /**

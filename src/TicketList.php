@@ -4,6 +4,7 @@ namespace GlpiPlugin\Tecnicomovel;
 
 use Dropdown;
 use Glpi\Search\SearchEngine;
+use Item_Ticket;
 use Session;
 use Ticket;
 use CommonITILActor;
@@ -107,6 +108,17 @@ final class TicketList
             $requester = $actor['users_id'] > 0 ? getUserName($actor['users_id']) : (string) $actor['alternative_email'];
             break;
         }
+        // Na preventiva, o que importa é o equipamento; o primeiro basta para reconhecer.
+        $equipment = '';
+        $links     = (new Item_Ticket())->find(['tickets_id' => $fields['id']], ['id ASC']);
+        foreach ($links as $link) {
+            $item = getItemForItemtype($link['itemtype']);
+            if ($item !== false && $item->getFromDB($link['items_id'])) {
+                $equipment = $item->getName() . (count($links) > 1 ? ' +' . (count($links) - 1) : '');
+                break;
+            }
+        }
+        $form = TemplateFormsBridge::status((int) $fields['id']);
 
         return [
             'id'           => (int) $fields['id'],
@@ -122,7 +134,14 @@ final class TicketList
             'ago'          => Text::ago($fields['date']),
             'date'         => Text::dateTime($fields['date']),
             'late'         => self::isLate($ticket),
-            'form_pending' => $ticket->isSolved(true) ? 0 : TemplateFormsBridge::countPending((int) $fields['id']),
+            'due'          => $ticket->isSolved(true) || empty($fields['time_to_resolve']) ? '' : date('d/m H:i', (int) strtotime($fields['time_to_resolve'])),
+            'equipment'    => $equipment,
+            'form'         => $form === null ? null : [
+                'answered'   => $form['answered'],
+                'total'      => $form['total'],
+                'pending'    => $ticket->isSolved(true) ? 0 : count($form['pending']),
+                'nonconform' => count($form['nonconform']),
+            ],
         ];
     }
 

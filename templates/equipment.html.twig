@@ -7,7 +7,7 @@
 <h1>{{ equipment.name }}</h1>
 <section class="panel"><dl class="facts">{% for label, value in info %}<div><dt>{{ label }}</dt><dd>{{ value|replace({' > ': ' › '}) }}</dd></div>{% endfor %}</dl></section>
 {% if can_create %}<a class="button primary wide" href="{{ urls.new }}?{{ {'tipo': equipment.itemtype, 'id': equipment.id}|url_encode }}">Abrir chamado</a>{% endif %}
-<h2 class="label">Chamados em aberto · {{ cards|length }}</h2>
+<h2 class="section-title">Chamados em aberto <span>{{ cards|length }}</span></h2>
 {% if cards %}<ul class="cards">{% include '@tecnicomovel/cards.html.twig' %}</ul>{% else %}<p class="muted">Nenhum.</p>{% endif %}
 </div>
 {% endblock %}

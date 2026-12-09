@@ -161,7 +161,8 @@ final class TicketView
                 $entry['seconds']          = (int) $item['actiontime'];
                 $entry['has_state']        = in_array((int) $item['state'], [Planning::TODO, Planning::DONE], true);
                 $entry['done']             = (int) $item['state'] === Planning::DONE;
-                $entry['can_change_state'] = !empty($item['can_change_state']) && $entry['has_state'];
+                // O GLPI 11.0.6 não informa can_change_state: lá vale a permissão de editar a tarefa.
+                $entry['can_change_state'] = ($item['can_change_state'] ?? $item['can_edit']) && $entry['has_state'];
                 $entry['planned']          = Text::period($item['begin'], $item['end']);
                 $entry['technician']       = $item['users_id_tech'] > 0 ? getUserName($item['users_id_tech']) : '';
             }
@@ -234,6 +235,7 @@ final class TicketView
     {
         $item = $row['item'];
         return [
+            'id'       => (int) $item['id'],
             'name'     => (string) ($item['filename'] ?: $item['name']),
             'url'      => Url::document((int) $item['id'], (int) $ticket->getID()),
             'is_image' => (bool) $row['_is_image'],

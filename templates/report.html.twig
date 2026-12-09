@@ -21,7 +21,11 @@ td { border-bottom: 0.2mm solid #d5dae3; }
 {% if ticket.text %}<h2>Descrição</h2><p>{{ ticket.text|nl2br }}</p>{% endif %}
 {% if form %}
 <h2>Formulário</h2>
-<table cellpadding="4">{% for a in form.answers %}<tr nobr="true"><td width="55%">{{ a.name }}</td><td width="45%"><b>{% if a.type == 'checkbox' %}{{ a.value ? 'Sim' : 'Não' }}{% elseif a.value is null %}Sem resposta{% elseif a.type == 'date' %}{{ a.value|date('d/m/Y') }}{% elseif a.type == 'number' %}{{ a.value|replace({'.': ','}) }}{% else %}{{ a.value|nl2br }}{% endif %}</b></td></tr>{% endfor %}</table>
+{% if form.nonconform %}<p style="color:#b42318;"><b>{{ form.nonconform|length == 1 ? '1 item não conforme' : form.nonconform|length ~ ' itens não conformes' }}:</b> {{ form.nonconform|join('; ') }}</p>{% endif %}
+<table cellpadding="4">{% for a in form.answers %}<tr nobr="true"><td width="55%">{{ a.name }}{% if a.range %}<br><span style="color:#5b6577; font-size:8pt;">Esperado: {{ a.range }}</span>{% endif %}</td><td width="45%">
+    <b{% if a.nonconform %} style="color:#b42318;"{% endif %}>{{ a.value is null and a.type != 'checkbox' ? 'Sem resposta' : a.shown|nl2br }}{% if a.nonconform %} (não conforme){% endif %}</b>
+    {%- if a.note %}<br><span style="color:#5b6577;">Obs.: {{ a.note|nl2br }}</span>{% endif %}
+    {%- if a.photos %}<br><span style="color:#5b6577; font-size:8pt;">{{ a.photos|length == 1 ? '1 foto' : a.photos|length ~ ' fotos' }}, no fim do relatório</span>{% endif %}</td></tr>{% endfor %}</table>
 {% endif %}
 {% if history %}
 <h2>Atendimento</h2>

@@ -13,9 +13,13 @@ use Symfony\Component\HttpFoundation\Request;
 final class Uploads
 {
     private const MAX_FILES = 10;
+    private const IMAGES    = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp'];
 
-    /** @return array{_filename?: string[], _prefix_filename?: string[]} */
-    public static function collect(Request $request): array
+    /**
+     * @param bool $images_only para as fotos das perguntas do formulário
+     * @return array{_filename?: string[], _prefix_filename?: string[]}
+     */
+    public static function collect(Request $request, bool $images_only = false): array
     {
         $files = $request->files->all()['arquivos'] ?? [];
         if (!is_array($files) || $files === []) {
@@ -29,6 +33,9 @@ final class Uploads
         $names = [];
         foreach ($files as $key => $file) {
             $names[$key] = self::validName($file);
+            if ($images_only && !in_array(strtolower(pathinfo($names[$key], PATHINFO_EXTENSION)), self::IMAGES, true)) {
+                throw new Refused(sprintf('Aqui só vão fotos: "%s".', $names[$key]));
+            }
         }
 
         $input = [];

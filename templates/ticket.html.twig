@@ -4,6 +4,7 @@
 {% set focused = true %}
 {% set pending = form ? form.pending|length : 0 %}
 {% set blocked = form and form.blocks and pending > 0 %}
+{% set nonconform = form ? form.nonconform|length : 0 %}
 
 {% block title %}Chamado {{ ticket.id }}{% endblock %}
 {% block topbar %}
@@ -13,8 +14,7 @@
 {% endblock %}
 
 {% block main %}
-<div class="detail">
-    <section class="summary status-{{ ticket.status_key }}">
+<section class="hero-tail summary status-{{ ticket.status_key }}">
         <div class="chips"><span class="status" title="{{ ticket.status }}">{{ ticket.status_short }}</span>
             <span class="badge{{ ticket.priority >= 5 ? ' danger' : (ticket.priority == 4 ? ' high') }}">{% if ticket.priority >= 4 %}{{ icon.of('up') }}{% endif %}Prioridade {{ ticket.priority_name|lower }}</span>
             {% if ticket.late %}<span class="badge danger">{{ icon.of('clock') }}Prazo vencido</span>{% endif %}</div>
@@ -23,8 +23,9 @@
         {% if can.assume %}
             <form data-send action="{{ ticket_url }}/assumir"><p class="form-error" role="alert" hidden></p><button class="button{{ ticket.assigned ? '' : ' primary' }} wide">Assumir este chamado</button></form>
         {% endif %}
-    </section>
+</section>
 
+<div class="detail">
     <aside class="panel people">
         {% for person in ticket.requesters %}
             <div class="row"><i class="avatar" aria-hidden="true">{{ person.initials }}</i><div><strong>{{ person.name }}</strong><span class="muted">Requerente</span></div>
@@ -44,19 +45,28 @@
     </aside>
 
     {% if form %}
-        <section class="panel form-panel">
-            <h2>{{ icon.of('form') }}Formulário</h2>
-            <progress max="{{ form.total }}" value="{{ form.answered }}" aria-label="Perguntas respondidas"></progress>
-            <p>{{ form.answered }} de {{ form.total }} respondidas.
-                {% if pending %}{{ pending == 1 ? 'Falta 1 obrigatória' : 'Faltam ' ~ pending ~ ' obrigatórias' }}{{ form.blocks ? ' para poder solucionar' }}.{% endif %}</p>
-            <button type="button" class="button wide" data-open="formulario">{{ form.can_answer ? (form.answered == form.total ? 'Rever respostas' : (form.answered ? 'Continuar respondendo' : 'Responder')) : 'Ver respostas' }}</button>
+        {% import _self as ui %}{# macros do fim deste arquivo #}
+        <section class="panel checklist" id="formulario" aria-labelledby="formulario-titulo" data-form-panel data-blocks="{{ form.blocks ? 1 : 0 }}">
+            <header class="checklist-head">
+                <h2 id="formulario-titulo">{{ icon.of('form') }}Formulário</h2>
+                <span class="checklist-count" data-form-count>{{ form.answered }} de {{ form.total }}</span>
+            </header>
+            <progress max="{{ form.total }}" value="{{ form.answered }}" aria-label="Perguntas respondidas" data-form-progress></progress>
+            <p class="checklist-status" data-form-status role="status">{{ ui.status(form) }}</p>
+            <form class="questions" action="{{ ticket_url }}/formulario" data-answers novalidate>
+                <fieldset class="plain"{{ form.can_answer ? '' : ' disabled' }}>
+                {% for a in form.answers %}
+                    {{ ui.question(a, form) }}
+                {% endfor %}
+                </fieldset>
+            </form>
+            {% if form.can_answer %}<p class="muted checklist-foot">{{ icon.of('check') }}Cada resposta é salva assim que você responde.</p>{% endif %}
         </section>
     {% endif %}
 
-    <section class="block"><h2 class="label">Descrição</h2><div class="rich">{{ ticket.content|raw }}</div></section>
+    <section class="block"><h2 class="section-title">Descrição</h2><div class="panel pad rich">{{ ticket.content|raw }}</div></section>
 
-    <section class="timeline" aria-labelledby="historico">
-        <h2 class="label" id="historico">Histórico</h2>
+    {% set history %}
         {% for entry in timeline %}
             <article class="entry {{ entry.kind }}"{% if entry.kind == 'task' %} id="tarefa-{{ entry.id }}"{% endif %}>
                 <header><strong>{{ entry.title ?? {'followup': 'Acompanhamento', 'task': 'Tarefa', 'solution': 'Solução', 'document': 'Anexo', 'validation': 'Aprovação'}[entry.kind] }}</strong>
@@ -76,7 +86,19 @@
                 {% endfor %}</ul>{% endif %}
             </article>
         {% endfor %}
-    </section>
+    {% endset %}
+    {% if form %}
+        {# Com formulário, o trabalho está acima: o histórico fica recolhido. #}
+        <details class="history">
+            <summary><span class="section-title">Histórico <span>{{ timeline|length }}</span></span>{{ icon.of('down') }}</summary>
+            <section class="timeline" aria-label="Histórico">{{ history }}</section>
+        </details>
+    {% else %}
+        <section class="timeline-block" aria-labelledby="historico">
+            <h2 class="section-title" id="historico">Histórico <span>{{ timeline|length }}</span></h2>
+            <div class="timeline">{{ history }}</div>
+        </section>
+    {% endif %}
 </div>
 
 {% if can.followup or can.task or can.attach or can.solve %}
@@ -92,6 +114,82 @@
 {% macro head(id, title) %}
     {% import '@tecnicomovel/icon.html.twig' as icon %}
     <div class="sheet-head"><h2 id="{{ id }}-titulo">{{ title }}</h2><button type="button" class="icon-button" data-close aria-label="Fechar">{{ icon.of('close') }}</button></div>
+{% endmacro %}
+
+{# Mesma frase que o app.js monta depois de cada gravação. #}
+{% macro status(form) %}
+    {%- set pending = form.pending|length -%}
+    {%- set parts = [] -%}
+    {%- if pending -%}{%- set parts = parts|merge([(pending == 1 ? 'Falta 1 obrigatória' : 'Faltam ' ~ pending ~ ' obrigatórias') ~ (form.blocks ? ' para solucionar' : '')]) -%}{%- endif -%}
+    {%- if form.nonconform|length -%}{%- set parts = parts|merge([form.nonconform|length == 1 ? '1 item não conforme' : form.nonconform|length ~ ' itens não conformes']) -%}{%- endif -%}
+    {%- if not pending and form.answered == form.total -%}{%- set parts = ['Tudo respondido']|merge(parts) -%}{%- endif -%}
+    {{- parts|join(' · ') -}}
+{% endmacro %}
+
+{# Uma pergunta do formulário, já aberta para responder. #}
+{% macro question(a, form) %}
+    {% import '@tecnicomovel/icon.html.twig' as icon %}
+    {% set name = 'answers[' ~ a.id ~ ']' %}
+    {% set label_id = 'pergunta-' ~ a.id ~ '-nome' %}
+    {% set pills = a.type == 'select' and a.options|length <= 4 and a.options|filter(o => o|length > 18)|length == 0 %}
+    <div class="question{{ a.missing ? ' missing' }}{{ a.nonconform ? ' nonconform' }}" id="pergunta-{{ a.id }}" data-question="{{ a.id }}" data-type="{{ a.type }}"
+        {%- if a.min is not null %} data-min="{{ a.min }}"{% endif %}{% if a.max is not null %} data-max="{{ a.max }}"{% endif %}{% if a.alert %} data-alert="{{ a.alert }}"{% endif %}>
+        <div class="q-head">
+            {% if a.type == 'checkbox' %}
+                <input type="hidden" name="{{ name }}" value="0">
+                <label class="check"><input type="checkbox" name="{{ name }}" value="1"{{ a.value ? ' checked' }}><span id="{{ label_id }}">{{ a.name }}{% if a.mandatory %} <em>obrigatória</em>{% endif %}</span></label>
+            {% elseif a.type in ['yesno', 'number', 'date', 'text', 'textarea'] or pills %}
+                <span class="q-name" id="{{ label_id }}">{{ a.name }}{% if a.mandatory %} <em>obrigatória</em>{% endif %}</span>
+            {% else %}
+                <label class="q-name" id="{{ label_id }}" for="campo-{{ a.id }}">{{ a.name }}{% if a.mandatory %} <em>obrigatória</em>{% endif %}</label>
+            {% endif %}
+            <button type="button" class="q-state" data-state hidden></button>
+        </div>
+        {% if a.description %}<p class="muted q-help">{{ a.description|nl2br }}</p>{% endif %}
+
+        {% if a.type == 'yesno' or pills %}
+            {% set choices = a.type == 'yesno' ? {'yes': 'Sim', 'no': 'Não', 'na': 'Não se aplica'} : a.options %}
+            <div class="segmented" role="radiogroup" aria-labelledby="{{ label_id }}">
+                {% for key, text in choices %}
+                    {% set value = a.type == 'yesno' ? key : text %}
+                    <label{% if a.type == 'yesno' and value == a.alert %} class="alert"{% endif %}><input type="radio" name="{{ name }}" value="{{ value }}"{{ a.value is same as(value) ? ' checked' }}><span>{{ text }}</span></label>
+                {% endfor %}
+            </div>
+        {% elseif a.type == 'select' %}
+            <select id="campo-{{ a.id }}" name="{{ name }}"><option value="">Escolha</option>{% for option in a.options %}<option value="{{ option }}"{{ a.value is same as(option) ? ' selected' }}>{{ option }}</option>{% endfor %}</select>
+        {% elseif a.type == 'number' %}
+            <div class="number"><input type="text" inputmode="decimal" name="{{ name }}" value="{{ a.input }}" aria-labelledby="{{ label_id }}" autocomplete="off">{% if a.unit %}<span class="unit">{{ a.unit }}</span>{% endif %}</div>
+            {% if a.range %}<p class="muted q-range">Esperado: {{ a.range }}</p>{% endif %}
+        {% elseif a.type == 'textarea' %}
+            <textarea name="{{ name }}" rows="3" aria-labelledby="{{ label_id }}">{{ a.value }}</textarea>
+        {% elseif a.type != 'checkbox' %}
+            <input type="{{ a.type == 'date' ? 'date' : 'text' }}" name="{{ name }}" value="{{ a.value }}" aria-labelledby="{{ label_id }}">
+        {% endif %}
+
+        <p class="q-alert" data-alert-text{{ a.nonconform ? '' : ' hidden' }}>{{ icon.of('alert') }}Não conforme</p>
+        <p class="form-error" role="alert" hidden></p>
+
+        {% if form.can_answer %}
+            {% if a.allow_note or (a.photos_mode and form.can_attach) %}
+                <div class="q-tools">
+                    {% if a.allow_note %}<button type="button" class="tool" data-note-toggle aria-expanded="{{ a.note ? 'true' : 'false' }}" aria-controls="nota-{{ a.id }}"{{ a.note ? ' hidden' }}>{{ icon.of('message') }}Observação</button>{% endif %}
+                    {% if a.photos_mode and form.can_attach %}<label class="tool{{ a.photos_mode == 2 ? ' needed' }}">{{ icon.of('camera') }}{{ a.photos_mode == 2 ? 'Foto obrigatória' : 'Foto' }}<input type="file" accept="image/*" multiple data-photo-input></label>{% endif %}
+                </div>
+            {% endif %}
+            {% if a.allow_note %}
+                <label class="q-note" id="nota-{{ a.id }}"{{ a.note ? '' : ' hidden' }}><span>Observação</span><textarea name="notes[{{ a.id }}]" rows="2" placeholder="{{ a.type == 'yesno' or a.type == 'number' ? 'Se houver problema, descreva o que encontrou' : 'Algo a registrar sobre este item' }}">{{ a.note }}</textarea></label>
+            {% endif %}
+        {% elseif a.note %}
+            <p class="q-note-text"><span>Observação:</span> {{ a.note|nl2br }}</p>
+        {% endif %}
+
+        <ul class="thumbs q-photos" data-photos>
+            {% for photo in a.photos %}
+                <li><a href="{{ photo.url }}" target="_blank" rel="noopener">{% if photo.is_image %}<img src="{{ photo.url }}" alt="{{ photo.name }}" loading="lazy">{% else %}{{ photo.name }}{% endif %}</a>
+                    {% if form.can_answer and photo.can_remove %}<button type="button" data-remove-photo="{{ photo.id }}" aria-label="Remover {{ photo.name }}">×</button>{% endif %}</li>
+            {% endfor %}
+        </ul>
+    </div>
 {% endmacro %}
 
 {% block sheets %}
@@ -144,47 +242,25 @@
 </form></dialog>
 {% endif %}
 {% if can.solve %}
-<dialog class="sheet" id="solucao" aria-labelledby="solucao-titulo">
-    {% if blocked %}
-        {{ ui.head('solucao', 'Ainda não dá para solucionar') }}
-        <div class="sheet-body"><p>{{ pending == 1 ? 'Falta responder esta pergunta obrigatória:' : 'Faltam ' ~ pending ~ ' respostas obrigatórias do formulário:' }}</p><ul>{% for name in form.pending %}<li>{{ name }}</li>{% endfor %}</ul></div>
-        <div class="sheet-foot">{% if form.can_answer %}<button type="button" class="button primary" data-open="formulario">Responder formulário</button>{% endif %}</div>
-    {% else %}
-        <form data-send action="{{ ticket_url }}/solucao">
-        {{ ui.head('solucao', 'Solucionar chamado') }}
-        <div class="sheet-body">
-            <label class="field"><span>Como foi resolvido</span><textarea name="content" rows="5" data-draft required></textarea></label>
-            {% if solution_types %}<label class="field"><span>Tipo de solução</span><select name="solutiontypes_id"><option value="0">Não informar</option>{% for id, name in solution_types %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>{% endif %}
-            {% include '@tecnicomovel/files.html.twig' %}
+<dialog class="sheet" id="solucao" aria-labelledby="{{ blocked ? 'solucao-bloqueio-titulo' : 'solucao-titulo' }}">
+    {# As duas partes vêm prontas: o app.js troca uma pela outra conforme o formulário é respondido. #}
+    {% if form and form.blocks %}
+        <div class="sheet-part" data-solve-blocked{{ blocked ? '' : ' hidden' }}>
+            {{ ui.head('solucao-bloqueio', 'Ainda não dá para solucionar') }}
+            <div class="sheet-body"><p>Faltam itens obrigatórios do formulário:</p><ul data-pending-list>{% for name in form.pending %}<li>{{ name }}</li>{% endfor %}</ul></div>
+            <div class="sheet-foot">{% if form.can_answer %}<button type="button" class="button primary" data-goto-pending>Ir para o que falta</button>{% endif %}</div>
         </div>
-        <div class="sheet-foot"><p class="form-error" role="alert" hidden></p><button class="button primary">Solucionar chamado</button></div>
-        </form>
     {% endif %}
+    <form data-send action="{{ ticket_url }}/solucao" data-solve-form{{ blocked ? ' hidden' }}>
+    {{ ui.head('solucao', 'Solucionar chamado') }}
+    <div class="sheet-body">
+        {% if form %}<p class="notice" data-nonconform-note{{ nonconform ? '' : ' hidden' }}>{{ icon.of('alert') }}<span data-nonconform-text>{{ nonconform == 1 ? '1 item não conforme' : nonconform ~ ' itens não conformes' }} no formulário: {{ form.nonconform|join('; ') }}. Diga na solução o que foi feito.</span></p>{% endif %}
+        <label class="field"><span>Como foi resolvido</span><textarea name="content" rows="5" data-draft required></textarea></label>
+        {% if solution_types %}<label class="field"><span>Tipo de solução</span><select name="solutiontypes_id"><option value="0">Não informar</option>{% for id, name in solution_types %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>{% endif %}
+        {% include '@tecnicomovel/files.html.twig' %}
+    </div>
+    <div class="sheet-foot"><p class="form-error" role="alert" hidden></p><button class="button primary">Solucionar chamado</button></div>
+    </form>
 </dialog>
-{% endif %}
-{% if form %}
-<dialog class="sheet tall" id="formulario" aria-labelledby="formulario-titulo"><form data-send action="{{ ticket_url }}/formulario">
-    {{ ui.head('formulario', 'Formulário') }}
-    <div class="sheet-body"><fieldset class="plain"{{ form.can_answer ? '' : ' disabled' }}>
-        {% for a in form.answers %}
-            {% set name = 'answers[' ~ a.id ~ ']' %}
-            <div class="question{{ a.mandatory and a.value is null ? ' missing' }}">
-            {% if a.type == 'checkbox' %}
-                <input type="hidden" name="{{ name }}" value="0">
-                <label class="check"><input type="checkbox" name="{{ name }}" value="1"{{ a.value ? ' checked' }}><span>{{ a.name }}{% if a.mandatory %} <em>obrigatória</em>{% endif %}</span></label>
-            {% else %}
-                <label class="field"><span>{{ a.name }}{% if a.mandatory %} <em>obrigatória</em>{% endif %}</span>
-                {% if a.type == 'textarea' %}<textarea name="{{ name }}" rows="3">{{ a.value }}</textarea>
-                {% elseif a.type == 'select' %}<select name="{{ name }}"><option value="">Escolha</option>{% for option in a.options %}<option value="{{ option }}"{{ a.value is same as(option) ? ' selected' }}>{{ option }}</option>{% endfor %}</select>
-                {% elseif a.type == 'number' %}<input type="text" inputmode="decimal" name="{{ name }}" value="{{ a.value|default('')|replace({'.': ','}) }}">
-                {% else %}<input type="{{ a.type == 'date' ? 'date' : 'text' }}" name="{{ name }}" value="{{ a.value }}">{% endif %}
-                </label>
-            {% endif %}
-            {% if a.description %}<p class="muted">{{ a.description|nl2br }}</p>{% endif %}
-            </div>
-        {% endfor %}
-    </fieldset></div>
-    {% if form.can_answer %}<div class="sheet-foot"><p class="form-error" role="alert" hidden></p><button class="button primary">Salvar respostas</button></div>{% endif %}
-</form></dialog>
 {% endif %}
 {% endblock %}

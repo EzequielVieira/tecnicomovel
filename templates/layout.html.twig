@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#0d121b">
+    <meta name="theme-color" content="#0e1a2b">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Chamados">
     <title>{% block title %}Chamados{% endblock %}</title>
@@ -21,7 +21,7 @@
                 apply(choice = this.choice) {
                     const light = choice === 'light' || (choice === 'auto' && system.matches);
                     document.documentElement.dataset.theme = light ? 'light' : 'dark';
-                    document.querySelector('meta[name=theme-color]').content = light ? '#f2f4f8' : '#0d121b';
+                    document.querySelector('meta[name=theme-color]').content = light ? '#0e1a2b' : '#101c2f';
                 },
             };
             system.addEventListener('change', () => theme.apply());
@@ -33,7 +33,7 @@
     <script src="{{ urls.base }}/app.js?v={{ version }}" defer></script>
 </head>
 <body data-base="{{ urls.base }}"{% if focused|default(false) %} class="focused"{% endif %}>
-    <header class="topbar{{ section|default('') in ['home', 'agenda'] ? '' : ' slim' }}">
+    <header class="topbar{{ section|default('') in ['home', 'agenda'] ? ' hero' : ' slim' }}">
         {% block topbar %}{% endblock %}
     </header>
 
@@ -42,9 +42,9 @@
     {% set section = section|default('') %}
     <nav class="tabs" aria-label="Principal">
         {{ include('@tecnicomovel/logo.html.twig') }}
-        <a href="{{ urls.home }}"{% if section == 'home' %} aria-current="page"{% endif %}>{{ icon.of('list') }}<span>Chamados</span></a>
-        {% if can_agenda %}<a href="{{ urls.agenda }}"{% if section == 'agenda' %} aria-current="page"{% endif %}>{{ icon.of('calendar') }}<span>Agenda</span></a>{% endif %}
-        {% if can_create %}<a href="{{ urls.new }}"{% if section == 'new' %} aria-current="page"{% endif %}>{{ icon.of('plus') }}<span>Abrir chamado</span></a>{% endif %}
+        <a href="{{ urls.home }}"{% if section == 'home' %} aria-current="page"{% endif %}><span class="nav-icon">{{ icon.of('list') }}</span><span>Chamados</span></a>
+        {% if can_agenda %}<a href="{{ urls.agenda }}"{% if section == 'agenda' %} aria-current="page"{% endif %}><span class="nav-icon">{{ icon.of('calendar') }}</span><span>Agenda</span></a>{% endif %}
+        {% if can_create %}<a href="{{ urls.new }}"{% if section == 'new' %} aria-current="page"{% endif %}><span class="nav-icon">{{ icon.of('plus') }}</span><span>Abrir chamado</span></a>{% endif %}
     </nav>
 
     {% block sheets %}{% endblock %}
