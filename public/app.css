@@ -142,9 +142,11 @@ select, .picker { appearance: none; padding-right: 38px; background-image: url("
 option { background: var(--surface); }
 .picker { display: block; overflow: hidden; text-align: left; white-space: nowrap; }
 .picker:empty::before { content: "Selecionar"; color: var(--placeholder); }
-:is(input, select, textarea, .picker):disabled, fieldset:disabled :is(input, select, textarea) { opacity: 1; color: var(--muted); border-style: dashed; }
+/* Rádio e caixa escondidos atrás de botões (.segmented, .track) continuam escondidos quando desativados. */
+:is(input:not([type=radio], [type=checkbox], [type=file]), select, textarea, .picker):disabled, fieldset:disabled :is(input:not([type=radio], [type=checkbox], [type=file]), select, textarea) { opacity: 1; color: var(--muted); border-style: dashed; }
 .check { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 .check input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--primary); }
+.check small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .pair > :only-child, .pair > [hidden] + *, .pair > :has(+ [hidden]) { grid-column: 1 / -1; }
 .track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 16px; background: var(--chip); }
@@ -263,6 +265,9 @@ progress::-moz-progress-bar { background: var(--primary); }
 .rich > :first-child { margin-top: 0; } .rich > :last-child { margin-bottom: 0; }
 .rich p { margin: 0 0 8px; } .rich ul, .rich ol { margin: 0 0 8px; padding-left: 20px; list-style: revert; }
 .rich img { max-width: 100%; height: auto; border-radius: 10px; }
+/* Texto colado de outro lugar traz cor, fundo e fonte próprios: aqui vale o do app. */
+.rich * { color: inherit !important; background: none !important; font-family: inherit !important; font-size: inherit !important; line-height: inherit !important; }
+.rich a { color: var(--link) !important; }
 .rich table { display: block; max-width: 100%; overflow-x: auto; }
 .timeline-block { display: grid; gap: 16px; }
 .timeline { display: grid; gap: 16px; }

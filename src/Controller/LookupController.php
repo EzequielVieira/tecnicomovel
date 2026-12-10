@@ -52,7 +52,7 @@ final class LookupController extends MobileController
             'local'       => $this->tree(Location::class, $text, $this->inEntity(Location::class, $entities_id)),
             'entidade'    => $this->tree(Entity::class, $text, ['id' => array_values($_SESSION['glpiactiveentities'])]),
             'requerente'  => $this->users($text, $entities_id),
-            'equipamento' => array_map(self::equipmentOption(...), Equipment::search($text, $entities_id)),
+            'equipamento' => array_map(self::equipmentOption(...), Equipment::search($text, $entities_id, (int) $request->query->getString('local'))),
         };
         return $this->json(['items' => $items]);
     }

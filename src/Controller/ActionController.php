@@ -12,6 +12,7 @@ use GlpiPlugin\Tecnicomovel\Messages;
 use GlpiPlugin\Tecnicomovel\MobileController;
 use GlpiPlugin\Tecnicomovel\NewTicket;
 use GlpiPlugin\Tecnicomovel\Refused;
+use GlpiPlugin\Tecnicomovel\Settings;
 use GlpiPlugin\Tecnicomovel\TemplateFormsBridge;
 use GlpiPlugin\Tecnicomovel\Text;
 use GlpiPlugin\Tecnicomovel\TicketView;
@@ -194,7 +195,26 @@ final class ActionController extends MobileController
             if (!(new ITILSolution())->add($input)) {
                 Messages::refuse('A solução não foi gravada.');
             }
-            return ['message' => 'Chamado solucionado.'];
+
+            // O gestor define se o app também fecha o chamado (Configurar > Plug-ins).
+            $mode  = Settings::closeMode();
+            $close = $mode === Settings::CLOSE
+                || ($mode === Settings::CHOOSE && $request->request->getString('fechar') === '1');
+            $ticket->getFromDB($ticket->getID());
+            if ((int) $ticket->fields['status'] === Ticket::CLOSED) {
+                return ['message' => 'Chamado solucionado e fechado.'];
+            }
+            if (!$close) {
+                return ['message' => 'Chamado solucionado.'];
+            }
+            if (!Settings::canClose($ticket)) {
+                return ['message' => 'Chamado solucionado. Seu perfil não pode fechar chamados, então ele aguarda aprovação.'];
+            }
+            // `_accepted` aprova a solução, como faz o GLPI quando o requerente aceita.
+            if (!$ticket->update(['id' => $ticket->getID(), 'status' => Ticket::CLOSED, '_accepted' => true])) {
+                return ['message' => 'Chamado solucionado, mas não foi fechado.'];
+            }
+            return ['message' => 'Chamado solucionado e fechado.'];
         });
     }
 

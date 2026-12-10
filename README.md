@@ -9,7 +9,7 @@ Plugin para GLPI 11 com telas próprias para celular e tablet. O técnico atende
 - **Chegar ao local:** um botão abre o mapa com o endereço da localização do chamado.
 - **Atender:** assumir, registrar acompanhamento, registrar tarefa com tempo gasto, anexar fotos e arquivos, solucionar.
 - **Abrir chamado:** comum ou a partir de um modelo do GLPI. Campos obrigatórios, ocultos, preenchidos e somente leitura do modelo são respeitados.
-- **Vincular equipamento:** busca por nome, número de inventário ou de série. A ficha do equipamento mostra os chamados abertos dele e permite abrir outro.
+- **Vincular equipamento:** a lista aparece ao abrir a busca, começando pelos equipamentos do local do chamado; digite para buscar por nome, número de inventário ou de série. A ficha do equipamento mostra os chamados abertos dele e permite abrir outro.
 - **Gerar relatório em PDF:** dados do chamado, acompanhamentos, tarefas com tempo, formulário respondido, solução e fotos.
 - **Responder o formulário do chamado**, se o plugin [`templateforms`](https://github.com/EzequielVieira/templateforms) estiver ativo (1.1.0 ou mais novo para observação, fotos e faixa de valores). Ele é opcional.
 
@@ -23,6 +23,20 @@ Requisitos: GLPI 11.0 e PHP 8.2 ou mais novo.
 Para atualizar, substitua a pasta pela versão nova. O GLPI desativa o plugin até você clicar em **Atualizar** e depois em **Ativar**, na mesma tela. A atualização limpa o cache das telas do GLPI, para a versão nova aparecer na hora.
 
 O plugin não cria tabelas e não altera arquivos do GLPI. Desinstalar não apaga nenhum chamado.
+
+## Configuração do gestor
+
+Em **Configurar > Plug-ins**, clique em **Técnico Móvel** (ou na chave inglesa). Precisa do direito de alterar a configuração do GLPI.
+
+- **Ao solucionar um chamado pelo app:**
+  - **Só solucionar** (padrão): o chamado fica solucionado até o requerente aprovar, ou até o GLPI fechar pela regra da entidade (**Administração > Entidades > Assistência > Fechamento automático**).
+  - **Solucionar e fechar:** o app fecha o chamado junto com a solução, já aprovada.
+  - **O técnico escolhe:** a folha da solução mostra **Fechar o chamado agora**.
+
+  Para fechar, o perfil do técnico precisa poder levar o chamado de Solucionado para Fechado em **Administração > Perfis > Ciclo de vida**. Se não puder, a opção não aparece e o chamado fica solucionado.
+- **Novo chamado: esconder os modelos destas origens.** Os modelos cujo campo predefinido **Origem da requisição** é uma das origens marcadas não aparecem na lista de modelos, como os das preventivas que a recorrência já abre. Enquanto nada for salvo, ficam marcadas as origens com "prev" no nome, como **PREV (Preventiva)**.
+
+A configuração fica na tabela de configuração do GLPI e é apagada ao desinstalar.
 
 ### HTTPS
 
@@ -41,6 +55,10 @@ Endereço: `https://seu-glpi/plugins/tecnicomovel/`
 
 No celular, a tarefa, a foto, o vínculo de equipamento e o relatório ficam no botão **⋮** do chamado.
 
+**Foto** abre direto a câmera; depois a foto aparece para conferir antes de anexar. Para escolher da galeria ou um arquivo, use **⋮ > Anexar foto ou arquivo**.
+
+A descrição e os acompanhamentos aparecem com a letra e as cores do app, mesmo quando o texto foi colado de outro lugar com fundo, cor ou fonte próprios.
+
 O visual tem cabeçalho azul-marinho, abas das filas com contagem, cartões brancos e a barra de navegação flutuante embaixo (no tablet, um trilho à esquerda). As telas seguem o tema claro ou escuro do aparelho. Para fixar um deles, toque no ícone de usuário na lista de chamados e escolha em **Aparência**. A escolha vale só para aquele aparelho.
 
 Também há uma entrada em **Assistência > Técnico Móvel** e, em telas pequenas, um botão na página inicial do GLPI.
@@ -58,7 +76,8 @@ voltar; antes disso, sair da tela pede confirmação.
   marcada limpa a resposta.
 - **Número** mostra a unidade e a faixa esperada. Fora da faixa aparece **Não conforme**.
 - **Observação** e **Foto** aparecem embaixo da pergunta quando o modelo permite. A foto é
-  tirada pela câmera, reduzida no aparelho e pode ser removida por quem enviou.
+  tirada pela câmera, que abre direto, reduzida no aparelho e pode ser removida por quem enviou.
+- Depois que o chamado é solucionado, as respostas continuam visíveis, só para leitura.
 - O topo mostra o andamento e o que falta. Ao tocar em **Solucionar** com pendência, a folha
   mostra o que falta e o botão **Ir para o que falta** leva até a pergunta.
 

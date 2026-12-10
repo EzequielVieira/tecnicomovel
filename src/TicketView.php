@@ -67,6 +67,7 @@ final class TicketView
             'priority_name' => Ticket::getPriorityName($fields['priority']),
             'entity'     => Dropdown::getDropdownName('glpi_entities', $fields['entities_id']),
             'category'   => $fields['itilcategories_id'] > 0 ? Dropdown::getDropdownName('glpi_itilcategories', $fields['itilcategories_id']) : '',
+            'locations_id' => (int) $fields['locations_id'],
             'location'   => $fields['locations_id'] > 0 ? Dropdown::getDropdownName('glpi_locations', $fields['locations_id']) : '',
             'directions' => Place::directions((int) $fields['locations_id']),
             'ago'        => Text::ago($fields['date']),

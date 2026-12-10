@@ -1,0 +1,34 @@
+{# Página de configuração, dentro do GLPI (computador). #}
+<div class="container-xl">
+<form method="post" action="{{ action }}" class="card">
+    <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}">
+    <div class="card-header"><h2 class="card-title">Técnico Móvel</h2></div>
+    <div class="card-body">
+        <fieldset class="mb-4">
+            <legend class="fs-3 fw-bold">Ao solucionar um chamado pelo app</legend>
+            {% for key, label in modes %}
+                <label class="form-check">
+                    <input class="form-check-input" type="radio" name="close_mode" value="{{ key }}"{{ key == mode ? ' checked' }}>
+                    <span class="form-check-label">{{ label }}</span>
+                </label>
+            {% endfor %}
+            <p class="text-muted mb-0">Para fechar, o perfil do técnico precisa poder mudar o status de Solucionado para Fechado
+                (Administração &gt; Perfis &gt; Ciclo de vida do chamado). Se não puder, o chamado fica solucionado.</p>
+        </fieldset>
+        <fieldset>
+            <legend class="fs-3 fw-bold">Novo chamado: esconder os modelos destas origens</legend>
+            <p class="text-muted">Vale para os modelos cujo campo predefinido <b>Origem da requisição</b> é uma das marcadas,
+                como os das preventivas abertas pela recorrência.</p>
+            {% for id, name in request_types %}
+                <label class="form-check">
+                    <input class="form-check-input" type="checkbox" name="hidden_requesttypes[]" value="{{ id }}"{{ id in hidden ? ' checked' }}>
+                    <span class="form-check-label">{{ name }}</span>
+                </label>
+            {% else %}
+                <p class="text-muted">Nenhuma origem cadastrada.</p>
+            {% endfor %}
+        </fieldset>
+    </div>
+    <div class="card-footer"><button type="submit" name="save" value="1" class="btn btn-primary">Salvar</button></div>
+</form>
+</div>

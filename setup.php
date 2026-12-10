@@ -11,7 +11,7 @@
 use Glpi\Plugin\Hooks;
 use GlpiPlugin\Tecnicomovel\MenuEntry;
 
-define('PLUGIN_TECNICOMOVEL_VERSION', '1.2.0');
+define('PLUGIN_TECNICOMOVEL_VERSION', '1.3.0');
 define('PLUGIN_TECNICOMOVEL_MIN_GLPI', '11.0.0');
 define('PLUGIN_TECNICOMOVEL_MAX_GLPI', '11.0.99');
 
@@ -46,4 +46,7 @@ function plugin_init_tecnicomovel(): void
 
     // Atalho na página inicial do GLPI, visível só em telas pequenas.
     $PLUGIN_HOOKS[Hooks::DISPLAY_CENTRAL]['tecnicomovel'] = [MenuEntry::class, 'showShortcut'];
+
+    // Chave inglesa em Configurar > Plug-ins: fechamento e modelos escondidos.
+    $PLUGIN_HOOKS[Hooks::CONFIG_PAGE]['tecnicomovel'] = 'front/config.php';
 }

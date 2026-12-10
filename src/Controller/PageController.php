@@ -13,6 +13,7 @@ use GlpiPlugin\Tecnicomovel\Equipment;
 use GlpiPlugin\Tecnicomovel\MobileController;
 use GlpiPlugin\Tecnicomovel\NewTicket;
 use GlpiPlugin\Tecnicomovel\Report;
+use GlpiPlugin\Tecnicomovel\Settings;
 use GlpiPlugin\Tecnicomovel\TemplateFormsBridge;
 use GlpiPlugin\Tecnicomovel\TicketList;
 use GlpiPlugin\Tecnicomovel\TicketView;
@@ -105,6 +106,8 @@ final class PageController extends MobileController
             'can'             => $can,
             'form'            => TemplateFormsBridge::describe($ticket),
             'solution_types'  => $can['solve'] ? $this->solutionTypes($ticket) : [],
+            // Fechar ao solucionar: 'close' sempre, 'choose' quando o técnico marcar.
+            'close_mode'      => $can['solve'] && Settings::canClose($ticket) ? Settings::closeMode() : Settings::SOLVE,
             'default_private' => [
                 'followup' => !empty($_SESSION['glpifollowup_private']),
                 'task'     => !empty($_SESSION['glpitask_private']),

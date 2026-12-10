@@ -153,12 +153,25 @@
         radio.addEventListener('change', () => { window.tecnicomovelTheme.choice = radio.value; });
     });
 
+    // O botão da solução diz se o chamado também será fechado.
+    $$('[data-close-toggle]').forEach((box) => box.addEventListener('change', () => {
+        const button = $('[data-close-label]', box.form);
+        button.textContent = box.checked ? button.dataset.closeLabel : button.dataset.solveLabel;
+    }));
+
     /* ---------- Folhas ---------- */
     document.addEventListener('click', (event) => {
         const opener = event.target.closest('[data-open]');
         if (opener) {
             opener.closest('dialog')?.close();
             document.getElementById(opener.dataset.open).showModal();
+            return;
+        }
+        // Foto: abre direto a câmera; a folha aparece com a foto para conferir e anexar.
+        const camera = event.target.closest('[data-camera]');
+        if (camera) {
+            camera.closest('dialog')?.close();
+            $('input[capture]', document.getElementById(camera.dataset.camera)).click();
             return;
         }
         if (event.target.closest('[data-close]') || event.target.matches('dialog.sheet')) {
@@ -241,6 +254,8 @@
         }
 
         $$('input[type=file]', area).forEach((input) => input.addEventListener('change', () => {
+            const sheet = form.closest('dialog');
+            if (input.files.length && sheet && !sheet.open) sheet.showModal();
             // Uma de cada vez: mantém a ordem e não enche a memória do celular.
             for (const file of input.files) form.preparing = form.preparing.then(() => add(file));
             input.value = '';
@@ -543,11 +558,10 @@
             controller?.abort();
             controller = new AbortController();
             const text = input.value.trim();
-            if (picker === 'equipamento' && !text) {
-                options.replaceChildren(el('p', { className: 'muted', textContent: 'Digite nome, inventário ou série.' }));
-                return;
-            }
             const query = new URLSearchParams({ q: text });
+            // Sem texto, a lista de equipamentos começa pelos do local do chamado.
+            const place = button.dataset.location || form.elements.locations_id?.value;
+            if (picker === 'equipamento' && place && place !== '0') query.set('local', place);
             const entity = form.elements.entities_id?.value;
             if (entity) query.set('entidade', entity);
             if (form.elements.type) query.set('tipo', form.elements.type.value);
@@ -555,6 +569,9 @@
                 const { items } = await request(`busca/${picker}?${query}`, { signal: controller.signal });
                 options.replaceChildren(...items.map((item) => optionButton(item, choose)));
                 if (!items.length) options.append(el('p', { className: 'muted', textContent: 'Nada encontrado.' }));
+                if (picker === 'equipamento' && !text && items.length) {
+                    options.prepend(el('p', { className: 'muted', textContent: query.has('local') ? 'Primeiro os do local do chamado. Digite para buscar por nome, inventário ou série.' : 'Digite para buscar por nome, inventário ou série.' }));
+                }
                 if (!text && button.dataset.value && button.dataset.value !== '0' && !('required' in button.dataset)) {
                     options.prepend(optionButton({ id: '', text: 'Limpar escolha' }, () => choose({ id: '', text: '' })));
                 }

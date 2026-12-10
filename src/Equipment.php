@@ -57,20 +57,42 @@ final class Equipment
         ];
     }
 
-    /** @return CommonDBTM[] */
-    public static function search(string $text, int $entities_id): array
+    /**
+     * Sem texto, lista os equipamentos já ao abrir a busca: primeiro os do local indicado
+     * (o do chamado), depois os demais, por nome.
+     *
+     * @return CommonDBTM[]
+     */
+    public static function search(string $text, int $entities_id, int $locations_id = 0): array
+    {
+        $text  = trim($text);
+        $found = [];
+        $seen  = [];
+        foreach ($text === '' && $locations_id > 0 ? [$locations_id, 0] : [0] as $location) {
+            foreach (array_keys(self::types()) as $itemtype) {
+                if (!self::collect($itemtype, $text, $entities_id, $location, $found, $seen)) {
+                    return $found;
+                }
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * Junta a `$found` os itens de um tipo. Devolve false quando o limite foi atingido.
+     *
+     * @param class-string<CommonDBTM> $itemtype
+     * @param CommonDBTM[] $found
+     * @param array<string, int[]> $seen
+     */
+    private static function collect(string $itemtype, string $text, int $entities_id, int $location, array &$found, array &$seen): bool
     {
         global $DB;
 
-        $text = trim($text);
-        if ($text === '') {
-            return [];
-        }
-
-        $found = [];
-        foreach (array_keys(self::types()) as $itemtype) {
-            $item  = new $itemtype();
-            $table = $itemtype::getTable();
+        $item  = new $itemtype();
+        $table = $itemtype::getTable();
+        $where = array_values(array_filter([$itemtype::getSystemSQLCriteria()]));
+        if ($text !== '') {
             $match = [];
             foreach (['name', 'otherserial', 'serial'] as $field) {
                 if ($DB->fieldExists($table, $field)) {
@@ -78,34 +100,44 @@ final class Equipment
                 }
             }
             if ($match === []) {
-                continue;
+                return true;
             }
-
-            $where = [['OR' => $match], ...array_values(array_filter([$itemtype::getSystemSQLCriteria()]))];
-            if ($item->maybeDeleted()) {
-                $where["$table.is_deleted"] = 0;
+            $where[] = ['OR' => $match];
+        }
+        if ($location > 0) {
+            if (!$DB->fieldExists($table, 'locations_id')) {
+                return true;
             }
-            if ($item->maybeTemplate()) {
-                $where["$table.is_template"] = 0;
+            $where["$table.locations_id"] = $location;
+        }
+        if (($seen[$itemtype] ?? []) !== []) {
+            $where[] = ['NOT' => ["$table.id" => $seen[$itemtype]]];
+        }
+        if ($item->maybeDeleted()) {
+            $where["$table.is_deleted"] = 0;
+        }
+        if ($item->maybeTemplate()) {
+            $where["$table.is_template"] = 0;
+        }
+        $entities = $item->isEntityAssign()
+            ? getEntitiesRestrictCriteria($table, '', $entities_id, $item->maybeRecursive())
+            : [];
+        if ($entities !== []) {
+            $where[] = $entities;
+        }
+        $order = $text === '' && $DB->fieldExists($table, 'name') ? "$table.name" : "$table.id";
+        $rows  = $DB->request(['SELECT' => "$table.id", 'FROM' => $table, 'WHERE' => $where, 'ORDER' => $order, 'LIMIT' => self::LIMIT]);
+        foreach ($rows as $row) {
+            $seen[$itemtype][] = (int) $row['id'];
+            $loaded = self::load($itemtype, (int) $row['id']);
+            if ($loaded !== null) {
+                $found[] = $loaded;
             }
-            $entities = $item->isEntityAssign()
-                ? getEntitiesRestrictCriteria($table, '', $entities_id, $item->maybeRecursive())
-                : [];
-            if ($entities !== []) {
-                $where[] = $entities;
-            }
-            $rows = $DB->request(['SELECT' => "$table.id", 'FROM' => $table, 'WHERE' => $where, 'ORDER' => "$table.id", 'LIMIT' => self::LIMIT]);
-            foreach ($rows as $row) {
-                $loaded = self::load($itemtype, (int) $row['id']);
-                if ($loaded !== null) {
-                    $found[] = $loaded;
-                }
-                if (count($found) >= self::LIMIT) {
-                    return $found;
-                }
+            if (count($found) >= self::LIMIT) {
+                return false;
             }
         }
-        return $found;
+        return true;
     }
 
     /** @return array<string, mixed> */

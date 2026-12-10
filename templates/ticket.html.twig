@@ -105,7 +105,7 @@
 <div class="actions" role="group" aria-label="Ações do chamado">
     {% if can.followup %}<button type="button" class="button" data-open="acompanhamento">{{ icon.of('message') }}Acompanhar</button>{% endif %}
     {% if can.task %}<button type="button" class="button{{ can.followup and can.solve ? ' extra' }}" data-open="tarefa">{{ icon.of('task') }}Tarefa</button>{% endif %}
-    {% if can.attach %}<button type="button" class="button{{ can.followup or can.task or can.solve ? ' extra' }}" data-open="anexo">{{ icon.of('camera') }}Foto</button>{% endif %}
+    {% if can.attach %}<button type="button" class="button{{ can.followup or can.task or can.solve ? ' extra' }}" data-camera="anexo">{{ icon.of('camera') }}Foto</button>{% endif %}
     {% if can.solve %}<button type="button" class="button primary" data-open="solucao">{{ icon.of('check') }}Solucionar</button>{% endif %}
 </div>
 {% endif %}
@@ -173,7 +173,7 @@
             {% if a.allow_note or (a.photos_mode and form.can_attach) %}
                 <div class="q-tools">
                     {% if a.allow_note %}<button type="button" class="tool" data-note-toggle aria-expanded="{{ a.note ? 'true' : 'false' }}" aria-controls="nota-{{ a.id }}"{{ a.note ? ' hidden' }}>{{ icon.of('message') }}Observação</button>{% endif %}
-                    {% if a.photos_mode and form.can_attach %}<label class="tool{{ a.photos_mode == 2 ? ' needed' }}">{{ icon.of('camera') }}{{ a.photos_mode == 2 ? 'Foto obrigatória' : 'Foto' }}<input type="file" accept="image/*" multiple data-photo-input></label>{% endif %}
+                    {% if a.photos_mode and form.can_attach %}<label class="tool{{ a.photos_mode == 2 ? ' needed' }}">{{ icon.of('camera') }}{{ a.photos_mode == 2 ? 'Foto obrigatória' : 'Foto' }}<input type="file" accept="image/*" capture="environment" data-photo-input></label>{% endif %}
                 </div>
             {% endif %}
             {% if a.allow_note %}
@@ -201,7 +201,7 @@
         {% if can.attach %}<button type="button" class="menu-item" data-open="anexo">{{ icon.of('camera') }}Anexar foto ou arquivo</button>{% endif %}
         {% if can.link %}
             <form data-send action="{{ ticket_url }}/equipamento"><p class="form-error" role="alert" hidden></p>
-                <button type="button" class="menu-item" data-picker="equipamento" data-name="equipment" data-submit data-title="Vincular equipamento">{{ icon.of('link') }}Vincular equipamento</button></form>
+                <button type="button" class="menu-item" data-picker="equipamento" data-name="equipment" data-location="{{ ticket.locations_id }}" data-submit data-title="Vincular equipamento">{{ icon.of('link') }}Vincular equipamento</button></form>
         {% endif %}
         <a class="menu-item" href="{{ ticket_url }}/relatorio" data-share="chamado-{{ ticket.id }}.pdf">{{ icon.of('report') }}Relatório em PDF</a>
         <a class="menu-item" href="{{ desktop_url }}">{{ icon.of('desktop') }}Abrir na tela completa</a>
@@ -258,8 +258,13 @@
         <label class="field"><span>Como foi resolvido</span><textarea name="content" rows="5" data-draft required></textarea></label>
         {% if solution_types %}<label class="field"><span>Tipo de solução</span><select name="solutiontypes_id"><option value="0">Não informar</option>{% for id, name in solution_types %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>{% endif %}
         {% include '@tecnicomovel/files.html.twig' %}
+        {% if close_mode == 'choose' %}
+            <label class="check"><input type="checkbox" name="fechar" value="1" data-close-toggle><span>Fechar o chamado agora<small class="muted">Sem marcar, ele fica solucionado aguardando a aprovação do requerente.</small></span></label>
+        {% elseif close_mode == 'close' %}
+            <p class="muted">O chamado também será fechado.</p>
+        {% endif %}
     </div>
-    <div class="sheet-foot"><p class="form-error" role="alert" hidden></p><button class="button primary">Solucionar chamado</button></div>
+    <div class="sheet-foot"><p class="form-error" role="alert" hidden></p><button class="button primary" data-solve-label="Solucionar chamado" data-close-label="Solucionar e fechar">{{ close_mode == 'close' ? 'Solucionar e fechar' : 'Solucionar chamado' }}</button></div>
     </form>
 </dialog>
 {% endif %}

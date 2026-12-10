@@ -25,15 +25,25 @@ final class NewTicket
 
     private const RELATIVE_DATES = ['date', 'time_to_resolve', 'time_to_own', 'internal_time_to_resolve', 'internal_time_to_own'];
 
-    /** @return array<int, string> modelos disponíveis na entidade */
+    /**
+     * Modelos disponíveis na entidade, menos os das origens que o gestor escondeu
+     * (as preventivas, que a recorrência já abre sozinha).
+     *
+     * @return array<int, string>
+     */
     public static function templates(int $entities_id): array
     {
         global $DB;
 
+        $where  = getEntitiesRestrictCriteria(TicketTemplate::getTable(), '', $entities_id, true);
+        $hidden = Settings::hiddenTemplates();
+        if ($hidden !== []) {
+            $where[] = ['NOT' => ['id' => $hidden]];
+        }
         $rows = $DB->request([
             'SELECT' => ['id', 'name'],
             'FROM'   => TicketTemplate::getTable(),
-            'WHERE'  => getEntitiesRestrictCriteria(TicketTemplate::getTable(), '', $entities_id, true),
+            'WHERE'  => $where,
             'ORDER'  => 'name',
         ]);
         return array_column(iterator_to_array($rows), 'name', 'id');

@@ -1,13 +1,14 @@
 <?php
 
 /**
- * O plugin não cria tabelas nem altera dados: usa só os do próprio GLPI.
+ * O plugin não cria tabelas: a configuração do gestor fica na tabela de configuração do GLPI.
  *
  * @license GPL-3.0-or-later
  */
 
 use Glpi\Cache\CacheManager;
 use Glpi\Kernel\Kernel;
+use GlpiPlugin\Tecnicomovel\Settings;
 
 function plugin_tecnicomovel_install(): bool
 {
@@ -17,6 +18,7 @@ function plugin_tecnicomovel_install(): bool
 
 function plugin_tecnicomovel_uninstall(): bool
 {
+    Settings::forget();
     return true;
 }
 
