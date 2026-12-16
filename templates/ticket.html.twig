@@ -172,8 +172,8 @@
         {% if form.can_answer %}
             {% if a.allow_note or (a.photos_mode and form.can_attach) %}
                 <div class="q-tools">
+                    {% if a.photos_mode and form.can_attach %}<label class="tool{{ a.photos_mode == 2 ? ' needed' }}">{{ icon.of('camera') }}Câmera<input type="file" accept="image/*" capture="environment" data-photo-input></label><label class="tool{{ a.photos_mode == 2 ? ' needed' }}">{{ icon.of('image') }}Galeria<input type="file" accept="image/*" multiple data-photo-input></label>{% if a.photos_mode == 2 %}<small class="q-need">Foto obrigatória</small>{% endif %}{% endif %}
                     {% if a.allow_note %}<button type="button" class="tool" data-note-toggle aria-expanded="{{ a.note ? 'true' : 'false' }}" aria-controls="nota-{{ a.id }}"{{ a.note ? ' hidden' }}>{{ icon.of('message') }}Observação</button>{% endif %}
-                    {% if a.photos_mode and form.can_attach %}<label class="tool{{ a.photos_mode == 2 ? ' needed' }}">{{ icon.of('camera') }}{{ a.photos_mode == 2 ? 'Foto obrigatória' : 'Foto' }}<input type="file" accept="image/*" capture="environment" data-photo-input></label>{% endif %}
                 </div>
             {% endif %}
             {% if a.allow_note %}

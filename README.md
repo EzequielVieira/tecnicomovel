@@ -75,8 +75,9 @@ voltar; antes disso, sair da tela pede confirmação.
 - **Sim / Não / Não se aplica** e listas curtas aparecem como botões. Tocar de novo na opção
   marcada limpa a resposta.
 - **Número** mostra a unidade e a faixa esperada. Fora da faixa aparece **Não conforme**.
-- **Observação** e **Foto** aparecem embaixo da pergunta quando o modelo permite. A foto é
-  tirada pela câmera, que abre direto, reduzida no aparelho e pode ser removida por quem enviou.
+- **Câmera**, **Galeria** e **Observação** aparecem embaixo da pergunta quando o modelo permite.
+  **Câmera** tira a foto na hora; **Galeria** escolhe uma ou várias do celular. As fotos são
+  reduzidas no aparelho e podem ser removidas por quem enviou.
 - Depois que o chamado é solucionado, as respostas continuam visíveis, só para leitura.
 - O topo mostra o andamento e o que falta. Ao tocar em **Solucionar** com pendência, a folha
   mostra o que falta e o botão **Ir para o que falta** leva até a pergunta.

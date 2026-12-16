@@ -341,6 +341,7 @@ fieldset:disabled .segmented span { cursor: default; }
 .tool { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid transparent; border-radius: 20px; background: var(--chip); color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; }
 .tool .icon { width: 16px; height: 16px; color: var(--soft); }
 .tool.needed { border: 1px dashed var(--waiting); }
+.q-need { order: 1; flex-basis: 100%; color: var(--waiting); font-size: 12px; font-weight: 700; }
 .tool input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .tool:focus-within { outline: 3px solid var(--mark); outline-offset: 2px; }
 .tool[aria-busy=true] { opacity: .6; pointer-events: none; }
