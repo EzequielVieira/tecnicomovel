@@ -98,6 +98,34 @@ O plugin precisa de rede. Se ela cair durante um envio, o texto e as fotos conti
 
 Acompanhamentos e tarefas **privados**, e os anexos deles, ficam fora do relatório, porque ele pode ser entregue ao cliente. O tempo das tarefas privadas também não entra na soma.
 
+## Gestão de chamados
+
+Painel para o gestor acompanhar as equipes no computador (também abre no celular).
+
+Endereço: `https://seu-glpi/plugins/tecnicomovel/gestao`. Também em **Assistência > Gestão de chamados** e, no app, no ícone de usuário.
+
+- **Panorama:** em aberto agora, atrasados agora (prazo de solução vencido), abertos e realizados no período, percentual dentro do prazo, tempo médio de solução, horas registradas nas tarefas e chamados com não conformidade no formulário. Cada número traz a variação contra o período anterior, do mesmo tamanho.
+- **Gráficos:** abertos e realizados por dia (por semana acima de 62 dias, por mês acima de 190), e os chamados em aberto por situação e por idade. Cada gráfico tem **Ver em tabela**.
+- **Por equipe e por técnico:** em aberto, atrasados, pendentes, abertos e realizados no período, percentual no prazo, tempo médio e horas. Clicar numa linha filtra o painel inteiro por ela.
+- **Listas:** atrasados, em aberto, realizados no período e tarefas planejadas que passaram do horário. Cada chamado abre no GLPI, no app ou no **Relatório**, o mesmo PDF que o técnico gera, mostrado dentro do painel.
+- **Filtros:** período (7, 30 ou 90 dias, este mês, mês passado ou datas livres, até 1 ano), equipe, técnico, categoria (com as subcategorias), prioridade e número ou título do chamado. O endereço guarda os filtros: dá para salvar como favorito ou mandar para alguém.
+- **Exportar:** planilha CSV da lista aberta, do resumo por equipe ou por técnico, com os filtros aplicados (até 10 mil linhas). **Imprimir** sai no tema claro.
+
+Como os números são contados:
+
+- **Equipe** é o grupo atribuído ao chamado. Um chamado com dois grupos conta nos dois; sem grupo, aparece em **Sem equipe**.
+- **Atrasado** é o chamado em aberto (novo, em atendimento, planejado ou pendente) com o **prazo de solução** já vencido. Chamado sem prazo nunca fica atrasado.
+- **Realizado** é o chamado solucionado ou fechado, pela data de solução. **Dentro do prazo** considera só os realizados que tinham prazo.
+- **Tempo de solução** é o tempo corrido da abertura à solução, sem descontar o calendário da entidade.
+- **Horas** são o tempo das tarefas pela data da tarefa, privadas incluídas. Por equipe, contam para as equipes do chamado; por técnico, para quem fez a tarefa. Com um técnico no filtro, as horas e as tarefas atrasadas são só as dele.
+- **Não conformidade** precisa do `templateforms` 1.1.0 ou mais novo; sem ele, o número não aparece.
+
+Quem pode abrir:
+
+- Perfil com **Ver todos os chamados** (Administração > Perfis > Assistência): todas as equipes das entidades ativas.
+- **Responsável** de um grupo (Administração > Grupos > Usuários, coluna Responsável) com **Ver os chamados atribuídos (+ grupo)**: só as equipes de que é responsável.
+- Os demais não veem o menu, e o endereço é recusado. Tarefa privada aparece sem o texto para quem não pode ver tarefas privadas.
+
 ## Permissões
 
 Todas as ações são verificadas no servidor com os direitos do perfil no GLPI. O que o perfil não permite não aparece na tela e é recusado se for enviado.

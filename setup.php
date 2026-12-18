@@ -9,9 +9,10 @@
  */
 
 use Glpi\Plugin\Hooks;
+use GlpiPlugin\Tecnicomovel\DashboardMenu;
 use GlpiPlugin\Tecnicomovel\MenuEntry;
 
-define('PLUGIN_TECNICOMOVEL_VERSION', '1.3.1');
+define('PLUGIN_TECNICOMOVEL_VERSION', '1.4.0');
 define('PLUGIN_TECNICOMOVEL_MIN_GLPI', '11.0.0');
 define('PLUGIN_TECNICOMOVEL_MAX_GLPI', '11.0.99');
 
@@ -41,8 +42,8 @@ function plugin_init_tecnicomovel(): void
         return;
     }
 
-    // Entrada "Técnico Móvel" no menu Assistência.
-    $PLUGIN_HOOKS[Hooks::MENU_TOADD]['tecnicomovel'] = ['helpdesk' => MenuEntry::class];
+    // Entradas "Técnico Móvel" e "Gestão de chamados" no menu Assistência.
+    $PLUGIN_HOOKS[Hooks::MENU_TOADD]['tecnicomovel'] = ['helpdesk' => [MenuEntry::class, DashboardMenu::class]];
 
     // Atalho na página inicial do GLPI, visível só em telas pequenas.
     $PLUGIN_HOOKS[Hooks::DISPLAY_CENTRAL]['tecnicomovel'] = [MenuEntry::class, 'showShortcut'];

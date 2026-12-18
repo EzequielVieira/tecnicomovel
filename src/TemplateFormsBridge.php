@@ -112,6 +112,49 @@ final class TemplateFormsBridge
         return $form === null ? null : self::summary($form);
     }
 
+    /** Formulários com não conformidade: exige o templateforms 1.1.0 ou mais novo. */
+    public static function available(): bool
+    {
+        return Plugin::isPluginActive('templateforms') && class_exists(TicketForm::class) && self::extended();
+    }
+
+    /**
+     * Quantos itens não conformes cada chamado tem, numa consulta só (para o painel do gestor).
+     *
+     * @param int[] $tickets_ids
+     * @return array<int, int> só os chamados com algum item não conforme
+     */
+    public static function nonConformByTicket(array $tickets_ids): array
+    {
+        global $DB;
+
+        if ($tickets_ids === [] || !self::available()) {
+            return [];
+        }
+        $forms   = TicketForm::getTable();
+        $answers = Answer::getTable();
+        $result  = [];
+        foreach (array_chunk(array_values(array_unique($tickets_ids)), 1000) as $chunk) {
+            $rows = $DB->request([
+                'SELECT'     => ["$forms.tickets_id", "$answers.type", "$answers.value", "$answers.alert_value", "$answers.min_value", "$answers.max_value"],
+                'FROM'       => $answers,
+                'INNER JOIN' => [$forms => ['ON' => [$forms => 'id', $answers => 'plugin_templateforms_ticketforms_id']]],
+                'WHERE'      => [
+                    "$forms.tickets_id" => $chunk,
+                    "$answers.type"     => ['yesno', 'number'],
+                    'NOT'               => ["$answers.value" => null],
+                ],
+            ]);
+            foreach ($rows as $row) {
+                if (Answer::isNonConform($row)) {
+                    $id          = (int) $row['tickets_id'];
+                    $result[$id] = ($result[$id] ?? 0) + 1;
+                }
+            }
+        }
+        return $result;
+    }
+
     public static function countPending(int $tickets_id): int
     {
         $form = self::form($tickets_id);

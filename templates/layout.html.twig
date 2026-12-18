@@ -56,6 +56,7 @@
             <fieldset class="field theme"><legend>Aparência</legend><div class="track">
                 {% for key, label in {'auto': 'Automática', 'light': 'Clara', 'dark': 'Escura'} %}<label><input type="radio" name="theme" value="{{ key }}" data-theme-choice><span>{{ label }}</span></label>{% endfor %}
             </div></fieldset>
+            {% if can_manage %}<a class="menu-item" href="{{ urls.gestao }}">{{ icon.of('chart') }}Painel de gestão</a>{% endif %}
             <a class="menu-item" href="{{ urls.desktop }}">{{ icon.of('desktop') }}Abrir a tela completa do GLPI</a>
             <a class="menu-item" href="{{ urls.logout }}">{{ icon.of('logout') }}Sair</a>
         </div>

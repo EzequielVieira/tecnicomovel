@@ -1,0 +1,174 @@
+{# Painel de gestão: o servidor entrega os dados em JSON e o gestao.js desenha a tela. #}
+{% import '@tecnicomovel/icon.html.twig' as icon %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0e1a2b">
+    <title>Gestão de chamados</title>
+    <link rel="icon" type="image/png" href="{{ urls.base }}/icon-192.png">
+    <script>
+        /* Antes do CSS, para a tela não piscar na cor errada. Mesma escolha do app. */
+        (() => {
+            const system = matchMedia('(prefers-color-scheme: light)');
+            const theme = {
+                get choice() { try { return localStorage.getItem('tecnicomovel-tema') || 'auto'; } catch { return 'auto'; } },
+                set choice(value) { try { localStorage.setItem('tecnicomovel-tema', value); } catch { /* vale só nesta tela */ } this.apply(value); },
+                apply(choice = this.choice) {
+                    const light = choice === 'light' || (choice === 'auto' && system.matches);
+                    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+                },
+            };
+            system.addEventListener('change', () => theme.apply());
+            theme.apply();
+            window.tecnicomovelTheme = theme;
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ urls.base }}/app.css?v={{ version }}">
+    <link rel="stylesheet" href="{{ urls.base }}/gestao.css?v={{ version }}">
+    <script src="{{ urls.base }}/gestao.js?v={{ version }}" defer></script>
+</head>
+<body class="gestao" data-base="{{ urls.base }}">
+    <header class="topbar hero">
+        <svg class="hero-arc" viewBox="0 0 200 200" aria-hidden="true"><path d="M154.2 49.8A81 81 0 1 1 81.5 31.1L77.4 13.6 123 32.7 90.6 70.1 86.5 52.6A59 59 0 1 0 139.5 66.2a11 11 0 0 1 14.7-16.4z"/></svg>
+        <div class="brand">
+            {{ include('@tecnicomovel/logo.html.twig') }}
+            <nav class="top-links" aria-label="Atalhos">
+                <a href="{{ urls.home }}">{{ icon.of('mobile') }}<span>Técnico Móvel</span></a>
+                <a href="{{ urls.desktop }}">{{ icon.of('desktop') }}<span>Tela completa do GLPI</span></a>
+                <button type="button" class="icon-button hero-button" data-open="conta" aria-label="Minha conta">{{ icon.of('user') }}</button>
+            </nav>
+        </div>
+        <div class="hero-row">
+            <div class="hero-title">
+                <h1>Gestão de chamados</h1>
+                <p class="hero-status" id="situacao"><span class="pulse" aria-hidden="true"></span><span data-text></span></p>
+            </div>
+            <div class="hero-actions">
+                <button type="button" class="button hero-ghost" data-open="exportar">{{ icon.of('download') }}Exportar</button>
+                <button type="button" class="button hero-ghost" data-print>{{ icon.of('print') }}Imprimir</button>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <form class="filters" id="filtros" role="search" aria-label="Filtros do painel">
+            <div class="filter-period">
+                <span class="filter-label" id="periodo-rotulo">Período</span>
+                <div class="presets" role="group" aria-labelledby="periodo-rotulo">
+                    <button type="button" data-preset="7">7 dias</button>
+                    <button type="button" data-preset="30">30 dias</button>
+                    <button type="button" data-preset="90">90 dias</button>
+                    <button type="button" data-preset="mes">Este mês</button>
+                    <button type="button" data-preset="anterior">Mês passado</button>
+                </div>
+                <div class="dates">
+                    <label><span class="sr">Início do período</span><input type="date" name="de" required></label>
+                    <span aria-hidden="true">a</span>
+                    <label><span class="sr">Fim do período</span><input type="date" name="ate" required></label>
+                </div>
+            </div>
+            <div class="filter-row">
+                <label class="filter"><span class="filter-label">Equipe</span><select name="equipe"></select></label>
+                <label class="filter"><span class="filter-label">Técnico</span><select name="tecnico"></select></label>
+                <label class="filter"><span class="filter-label">Categoria</span><select name="categoria"></select></label>
+                <label class="filter"><span class="filter-label">Prioridade</span><select name="prioridade"></select></label>
+                <label class="filter search-filter"><span class="filter-label">Chamado</span><input type="search" name="busca" placeholder="Nº ou parte do título" maxlength="100"></label>
+                <button type="button" class="clear" data-clear hidden>{{ icon.of('close') }}Limpar filtros</button>
+            </div>
+        </form>
+
+        <section class="kpis" id="indicadores" aria-label="Indicadores"></section>
+
+        <div class="charts">
+            <section class="panel chart-card" aria-labelledby="fluxo-titulo">
+                <div class="card-head">
+                    <div><h2 id="fluxo-titulo">Abertos e realizados</h2><p class="muted" id="fluxo-nota"></p></div>
+                    <div class="legend" id="fluxo-legenda"></div>
+                </div>
+                <div class="chart" id="fluxo"></div>
+                <details class="table-view"><summary>Ver em tabela</summary><div id="fluxo-tabela"></div></details>
+            </section>
+            <section class="panel chart-card" aria-labelledby="fila-titulo">
+                <div class="card-head"><div><h2 id="fila-titulo">Em aberto agora</h2><p class="muted">Por situação e há quanto tempo foram abertos.</p></div></div>
+                <div id="situacoes"></div>
+                <h3 class="mini-title">Idade</h3>
+                <div id="idades"></div>
+                <details class="table-view"><summary>Ver em tabela</summary><div id="fila-tabela"></div></details>
+            </section>
+        </div>
+
+        <section class="panel table-card" aria-labelledby="resumo-titulo">
+            <div class="card-head">
+                <div><h2 id="resumo-titulo">Por equipe</h2><p class="muted" id="resumo-nota"></p></div>
+                <div class="segmented" role="group" aria-label="Agrupar por">
+                    <button type="button" data-breakdown="teams" aria-pressed="true">{{ icon.of('team') }}Equipes</button>
+                    <button type="button" data-breakdown="techs" aria-pressed="false">{{ icon.of('user') }}Técnicos</button>
+                </div>
+            </div>
+            <div class="table-wrap" id="resumo"></div>
+        </section>
+
+        <section class="panel table-card" id="chamados" aria-labelledby="lista-titulo">
+            <div class="card-head">
+                <div><h2 id="lista-titulo">Chamados</h2><p class="muted" id="lista-nota"></p></div>
+                <div class="list-tabs" role="tablist" aria-label="Lista" id="abas"></div>
+            </div>
+            <div class="table-wrap" id="lista" role="tabpanel" aria-labelledby="lista-titulo"></div>
+            <div class="more" id="mais" hidden><button type="button" class="button">Carregar mais</button></div>
+        </section>
+    </main>
+
+    <dialog class="sheet tall viewer" id="relatorio" aria-labelledby="relatorio-titulo">
+        <div class="sheet-head">
+            <h2 id="relatorio-titulo">Relatório</h2>
+            <a class="button small" data-report-tab href="#" target="_blank" rel="noopener">{{ icon.of('desktop') }}Abrir em nova aba</a>
+            <button type="button" class="icon-button" data-close aria-label="Fechar">{{ icon.of('close') }}</button>
+        </div>
+        <iframe title="Relatório de atendimento em PDF" data-frame></iframe>
+    </dialog>
+
+    <dialog class="sheet" id="exportar" aria-labelledby="exportar-titulo">
+        <div class="sheet-head"><h2 id="exportar-titulo">Exportar planilha</h2><button type="button" class="icon-button" data-close aria-label="Fechar">{{ icon.of('close') }}</button></div>
+        <div class="sheet-body">
+            <p class="muted">Arquivo CSV com os filtros aplicados, para abrir no Excel. Até 10 mil linhas.</p>
+            <a class="menu-item" data-export="lista" href="#">{{ icon.of('list') }}<span data-label>Lista atual</span></a>
+            <a class="menu-item" data-export="equipes" href="#">{{ icon.of('team') }}<span>Resumo por equipe</span></a>
+            <a class="menu-item" data-export="tecnicos" href="#">{{ icon.of('user') }}<span>Resumo por técnico</span></a>
+        </div>
+    </dialog>
+
+    <dialog class="sheet" id="conta" aria-labelledby="conta-titulo">
+        <div class="sheet-head"><h2 id="conta-titulo">{{ me.name }}</h2><button type="button" class="icon-button" data-close aria-label="Fechar">{{ icon.of('close') }}</button></div>
+        <div class="sheet-body">
+            <p class="muted">{{ me.profile }}{% if me.entity %} · {{ me.entity }}{% endif %}. Para trocar de perfil ou de entidade, use a tela completa.</p>
+            <fieldset class="field theme"><legend>Aparência</legend><div class="track">
+                <label><input type="radio" name="theme" value="auto" data-theme-choice><span>Automática</span></label>
+                <label><input type="radio" name="theme" value="light" data-theme-choice><span>Clara</span></label>
+                <label><input type="radio" name="theme" value="dark" data-theme-choice><span>Escura</span></label>
+            </div></fieldset>
+            <a class="menu-item" href="{{ urls.desktop }}">{{ icon.of('desktop') }}Abrir a tela completa do GLPI</a>
+            <a class="menu-item" href="{{ urls.logout }}">{{ icon.of('logout') }}Sair</a>
+        </div>
+    </dialog>
+
+    <div class="tooltip" id="dica" role="tooltip" hidden></div>
+    <div class="toast" id="aviso" role="status" aria-live="polite" hidden></div>
+
+    <div id="icones" hidden>
+        <span data-icon="report">{{ icon.of('report') }}</span>
+        <span data-icon="desktop">{{ icon.of('desktop') }}</span>
+        <span data-icon="mobile">{{ icon.of('mobile') }}</span>
+        <span data-icon="clock">{{ icon.of('clock') }}</span>
+        <span data-icon="alert">{{ icon.of('alert') }}</span>
+        <span data-icon="check">{{ icon.of('check') }}</span>
+        <span data-icon="form">{{ icon.of('form') }}</span>
+        <span data-icon="up">{{ icon.of('up') }}</span>
+        <span data-icon="lock">{{ icon.of('lock') }}</span>
+        <span data-icon="close">{{ icon.of('close') }}</span>
+        <span data-icon="search">{{ icon.of('search') }}</span>
+    </div>
+    <script type="application/json" id="dados">{{ data|raw }}</script>
+</body>
+</html>
